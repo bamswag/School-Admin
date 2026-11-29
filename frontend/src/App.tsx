@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { ApiError, InstitutionScope, schoolsFor, sessionRequest, type Session } from "./session";
 import { Students, studentsPath, studentRoute } from "./Students";
+import { StudentCreate, type CreatedStudent, type DraftState } from "./StudentCreate";
 import "./index.css";
 
 const dashboardPath = "/app/dashboard";
@@ -24,23 +25,37 @@ export default function App() {
   const [signingIn, setSigningIn] = useState(false);
   const operation = useRef<AbortController | null>(null);
   const scope = useRef<InstitutionScope | null>(null);
+  const scopeVersion = useRef(0);
   const selected = useRef<string | undefined>(undefined);
   const userId = useRef<string | undefined>(undefined);
   const signingOut = useRef(false);
   const idleTimer = useRef<number | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const [path, setPath] = useState(window.location.pathname);
+  const activePath = useRef(path);
   const requestedPath = useRef(dashboardPath);
+  const draft = useRef<DraftState>("empty");
+  const [receipt, setReceipt] = useState<{ student: CreatedStudent; scope: InstitutionScope }>();
 
   function replacePath(path: string) {
     if (window.location.pathname !== path) window.history.replaceState(null, "", path);
+    activePath.current = path;
     setPath(path);
   }
 
   function clearWorkspace() {
     scope.current?.clear();
     scope.current = null;
+    draft.current = "empty";
+    setReceipt(undefined);
     window.clearTimeout(idleTimer.current);
+  }
+
+  function canDiscardDraft() {
+    if (draft.current === "empty") return true;
+    return window.confirm(draft.current === "saving"
+      ? "Leave this form? The save may already have reached this institution."
+      : "Discard your unsaved student details?");
   }
 
   function scheduleSessionCheck() {
@@ -67,7 +82,10 @@ export default function App() {
       ?.organisation.code ?? schools[0]?.organisation.code;
     const revoked = sameUser && preferred && !schools.some(({ organisation }) => organisation.code === preferred);
     selected.current = code;
-    if (code) scope.current = new InstitutionScope(code, () => refresh(code, true), scheduleSessionCheck);
+    if (code) {
+      scope.current = new InstitutionScope(code, () => refresh(code, true), scheduleSessionCheck);
+      scopeVersion.current++;
+    }
     scheduleSessionCheck();
     const currentPath = window.location.pathname;
     const target = currentPath === loginPath ? requestedPath.current : currentPath;
@@ -103,7 +121,14 @@ export default function App() {
 
   useEffect(() => {
     const restore = (event: PageTransitionEvent) => { if (event.persisted) void refresh(); };
-    const navigate = () => void refresh();
+    const navigate = () => {
+      if (draft.current !== "empty" && window.location.pathname === activePath.current) return;
+      if (!canDiscardDraft()) {
+        window.history.pushState(null, "", activePath.current);
+        return;
+      }
+      void refresh();
+    };
     void refresh();
     window.addEventListener("pageshow", restore);
     window.addEventListener("popstate", navigate);
@@ -188,6 +213,7 @@ export default function App() {
   function switchInstitution(code: string) {
     if (view.page !== "workspace" || code === selected.current ||
       !view.schools.some(({ organisation }) => organisation.code === code)) return;
+    if (!canDiscardDraft()) return;
     if (studentRoute(path)?.id) replacePath(studentsPath);
     void refresh(code);
   }
@@ -195,7 +221,13 @@ export default function App() {
   function follow(event: MouseEvent<HTMLAnchorElement>, href: string) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    if (activePath.current !== href && !canDiscardDraft()) return;
+    if (activePath.current !== href) {
+      draft.current = "empty";
+      setReceipt(undefined);
+    }
     if (window.location.pathname !== href) window.history.pushState(null, "", href);
+    activePath.current = href;
     setPath(href);
     if (href === dashboardPath) void refresh();
   }
@@ -204,6 +236,16 @@ export default function App() {
     ? view.schools.find(({ organisation }) => organisation.code === view.selected)
     : undefined;
   const route = studentRoute(path);
+  const canCreate = current?.role === "institution_admin" || current?.role === "admin_staff";
+  const currentScope = scope.current;
+  const workspaceKey = current && `${userId.current}:${current.organisation.id}`;
+
+  function onCreated(student: CreatedStudent, origin: InstitutionScope) {
+    if (scope.current !== origin || origin.signal.aborted || !studentRoute(activePath.current)?.create) return;
+    draft.current = "empty";
+    setReceipt({ student, scope: origin });
+    replacePath(`${studentsPath}/${encodeURIComponent(student.id)}`);
+  }
 
   return (
     <>
@@ -224,7 +266,7 @@ export default function App() {
           <nav aria-label="Institution navigation">
             <a href={dashboardPath} aria-current={route ? undefined : "page"}
               onClick={(event) => follow(event, dashboardPath)}>Dashboard</a>
-            <a href={studentsPath} aria-current={route ? (route.id ? "location" : "page") : undefined}
+            <a href={studentsPath} aria-current={route ? (route.id || route.create ? "location" : "page") : undefined}
               onClick={(event) => follow(event, studentsPath)}>Students</a>
           </nav>
           <div className="switcher">
@@ -264,15 +306,28 @@ export default function App() {
         {view.page === "workspace" && (
           <>
             {view.message && <p role="status">{view.message}</p>}
-            {current && route && scope.current ? (
+            {receipt && receipt.scope === currentScope && receipt.student.id === route?.id &&
+              <p role="status">Student ID {receipt.student.student_number} assigned.</p>}
+            {current && route && currentScope ? (
               view.denied ? (
                 <>
                   <h1 ref={heading} tabIndex={-1}>Students</h1>
                   <button onClick={() => void refresh()}>Retry</button>
                 </>
+              ) : route.create ? (
+                canCreate ? (
+                  <StudentCreate key={scopeVersion.current} scope={currentScope} institution={current.organisation.name}
+                    heading={heading} draft={draft} follow={follow} onCreated={onCreated} />
+                ) : (
+                  <>
+                    <h1 ref={heading} tabIndex={-1}>New student</h1>
+                    <p role="alert">You do not have permission to create students for this institution.</p>
+                    <a href={studentsPath} onClick={(event) => follow(event, studentsPath)}>Back to students</a>
+                  </>
+                )
               ) : (
-                <Students key={`${userId.current}:${current.organisation.id}`} scope={scope.current} institution={current.organisation.name}
-                  studentId={route.id} heading={heading} follow={follow} />
+                <Students key={workspaceKey} scope={currentScope} institution={current.organisation.name}
+                  studentId={route.id} canCreate={canCreate} heading={heading} follow={follow} />
               )
             ) : (
               <>

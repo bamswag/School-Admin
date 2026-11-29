@@ -13,6 +13,7 @@ class Organisation(models.Model):
     name = models.CharField(max_length=160)
     organisation_type = models.CharField(max_length=20, choices=Type.choices)
     is_active = models.BooleanField(default=True)
+    student_number_high_water = models.PositiveBigIntegerField(default=0, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -90,28 +90,18 @@ def test_create_preserves_nested_multipart_shape(school_data):
 
 @pytest.mark.parametrize("database_constraint", [False, True])
 def test_duplicate_student_number_has_field_error(school_data, monkeypatch, database_constraint):
-    school, other_school, _, existing, other = school_data
+    school, _, _, existing, _ = school_data
     client, _ = make_client(school)
-    other_client, _ = make_client(other_school)
+    # Simulate an inconsistent high-water mark to exercise both constraint error paths.
+    StudentRecord.objects.filter(pk=existing.pk).update(student_number="BRS-0001")
     if database_constraint:
         monkeypatch.setattr(StudentRecord, "validate_constraints", lambda self, exclude=None: None)
     count = Person.objects.count()
-    payload = student_payload(student_number=existing.student_number)
-    duplicate = client.post(STUDENTS, payload, format="json")
+    duplicate = client.post(STUDENTS, student_payload(), format="json")
     assert duplicate.status_code == 400
     assert set(duplicate.json()) == {"student_number"}
     assert Person.objects.count() == count
     assert not AuditEvent.objects.exists()
-    created = other_client.post(STUDENTS, payload, format="json")
-    assert created.status_code == 201
-    update = other_client.patch(
-        f"{STUDENTS}{other.pk}/", {"version": 1, "student_number": existing.student_number}, format="json"
-    )
-    assert update.status_code == 400
-    assert update.json() == duplicate.json()
-    other.refresh_from_db()
-    assert other.version == 1
-    assert other.student_number != existing.student_number
 
 
 @pytest.mark.parametrize("database_constraint", [False, True])
@@ -167,7 +157,10 @@ def test_student_write_rolls_back_after_late_database_failure(school_data, monke
     assert Person.objects.count() == person_count
     assert not EmergencyContact.objects.exists()
     assert not AuditEvent.objects.exists()
-    assert save().status_code == (201 if action == "create" else 200)
+    retried = save()
+    assert retried.status_code == (201 if action == "create" else 200)
+    if action == "create":
+        assert retried.json()["student_number"] == "BRS-0001"
 
 
 @pytest.mark.django_db(transaction=True)

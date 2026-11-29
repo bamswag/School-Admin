@@ -80,7 +80,6 @@ class StudentCreateSerializer(RejectUnsupportedFields, serializers.ModelSerializ
     class Meta:
         model = StudentRecord
         fields = [
-            "student_number",
             "legal_first_name",
             "legal_middle_names",
             "legal_last_name",
@@ -110,7 +109,6 @@ class StudentUpdateSerializer(RejectUnsupportedFields, serializers.ModelSerializ
     class Meta:
         model = StudentRecord
         fields = [
-            "student_number",
             "legal_first_name",
             "legal_middle_names",
             "legal_last_name",

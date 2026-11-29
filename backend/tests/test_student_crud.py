@@ -2,6 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Membership, User
@@ -13,7 +14,6 @@ pytestmark = pytest.mark.django_db
 
 def student_payload(**overrides):
     payload = {
-        "student_number": "DEMO-BRS-200",
         "legal_first_name": "Jamie",
         "legal_middle_names": "River",
         "legal_last_name": "Example",
@@ -56,7 +56,8 @@ def test_create_student_is_atomic_and_audited():
     response = client.post("/api/v1/students/", student_payload(), format="json")
 
     assert response.status_code == 201
-    record = StudentRecord.objects.get(student_number="DEMO-BRS-200")
+    assert response.json()["student_number"] == "BRS-0001"
+    record = StudentRecord.objects.get(pk=response.json()["id"])
     assert record.organisation == brs
     assert record.person.verification_status == "unverified"
     assert record.created_by == user
@@ -72,6 +73,7 @@ def test_future_date_of_birth_is_rejected():
     response = client.post("/api/v1/students/", student_payload(date_of_birth=future), format="json")
 
     assert response.status_code == 400
+    assert "date_of_birth" in response.json()
     assert StudentRecord.objects.count() == 0
 
 
@@ -90,15 +92,19 @@ def test_two_primary_contacts_are_rejected():
     assert StudentRecord.objects.count() == 0
 
 
-def test_same_student_number_is_unique_per_institution():
-    brs = Organisation.objects.create(code="BRS", name="British Racing School", organisation_type="institution")
-    sra = Organisation.objects.create(code="SRA", name="Scottish Racing Academy", organisation_type="institution")
-    brs_client, _ = make_client(brs)
-    sra_client, _ = make_client(sra)
-
-    assert brs_client.post("/api/v1/students/", student_payload(), format="json").status_code == 201
-    assert brs_client.post("/api/v1/students/", student_payload(), format="json").status_code == 400
-    assert sra_client.post("/api/v1/students/", student_payload(), format="json").status_code == 201
+def test_database_enforces_student_number_uniqueness_per_institution(school_data):
+    brs, sra, _, own, foreign = school_data
+    StudentRecord.objects.filter(pk=foreign.pk, organisation=sra).update(student_number=own.student_number)
+    duplicate = StudentRecord(
+        organisation=brs,
+        person_id=own.person_id,
+        student_number=own.student_number,
+        legal_first_name="Synthetic",
+        legal_last_name="Duplicate",
+        date_of_birth=own.date_of_birth,
+    )
+    with pytest.raises(IntegrityError), transaction.atomic():
+        StudentRecord.objects.bulk_create([duplicate])
 
 
 def test_patch_rejects_stale_version_and_immutable_ownership(school_data):

@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type Ref
 import { ApiError, type InstitutionScope } from "./session";
 
 export const studentsPath = "/app/students";
+export const newStudentPath = studentsPath + "/new";
 const studentsApi = "/api/v1/students/";
 const pageSize = 25;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function studentRoute(path: string): { id?: string } | undefined {
+export function studentRoute(path: string): { id?: string; create?: true } | undefined {
   if (path === studentsPath || path === studentsPath + "/") return {};
+  if (path === newStudentPath || path === newStudentPath + "/") return { create: true };
   const match = /^\/app\/students\/([^/]+)\/?$/.exec(path);
   return match ? { id: match[1] } : undefined;
 }
@@ -77,7 +79,7 @@ type ScreenProps = {
   follow: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 };
 
-export function Students({ studentId, ...props }: ScreenProps & { studentId?: string }) {
+export function Students({ studentId, canCreate, ...props }: ScreenProps & { studentId?: string; canCreate: boolean }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState({ query: "", page: 1 });
 
@@ -90,7 +92,10 @@ export function Students({ studentId, ...props }: ScreenProps & { studentId?: st
 
   return (
     <>
-      <h1 ref={props.heading} tabIndex={-1}>Students</h1>
+      <div className="students-title">
+        <h1 ref={props.heading} tabIndex={-1}>Students</h1>
+        {canCreate && <a href={newStudentPath} onClick={(event) => props.follow(event, newStudentPath)}>New student</a>}
+      </div>
       <p>{props.institution}</p>
       <form className="student-search" onSubmit={submitSearch} role="search" aria-label="Students">
         <label htmlFor="student-search">Search students</label>

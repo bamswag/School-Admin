@@ -100,3 +100,12 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
 .student-detail div { padding: 0.75rem 1rem; border-bottom: 1px solid #ccd5ce; }
 .student-detail dt { font-weight: 650; }
 .student-detail dd { margin: 0; overflow-wrap: anywhere; }
+
+.students-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.students-title a, .create-actions a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.student-create { max-width: 38rem; gap: 1rem; }
+.student-create fieldset { min-width: 0; border: 1px solid #899b90; border-radius: 0.4rem; padding: 0.75rem 1rem; }
+.student-create legend { font-weight: 650; padding-inline: 0.35rem; }
+.create-field p { margin: 0 0 0.5rem; }
+.create-field input[aria-invalid="true"] { border-color: #82341e; }
+.create-actions { display: flex; align-items: center; gap: 1rem; }

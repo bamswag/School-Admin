@@ -1,9 +1,11 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import F
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from apps.identity.models import Person
+from apps.organisations.models import Organisation
 
 from .models import AuditEvent, EmergencyContact, StudentRecord
 
@@ -13,6 +15,8 @@ class StudentConflict(Exception):
 
 
 STALE_VERSION = "The student record was changed by another user. Refresh the record and try again."
+SCHOOL_CODES = {"BRS", "SRA", "NHC", "STUD"}
+MAX_STUDENT_NUMBER_COUNTER = (1 << 63) - 1
 
 
 def _lock_student(student):
@@ -31,19 +35,39 @@ def _audit(actor, student, event_type, changed_fields):
     )
 
 
+def _allocate_student_number(organisation):
+    school = Organisation.objects.filter(
+        pk=organisation.pk,
+        code=organisation.code,
+        organisation_type=Organisation.Type.INSTITUTION,
+        is_active=True,
+        student_number_high_water__lt=MAX_STUDENT_NUMBER_COUNTER,
+    )
+    # The UPDATE locks this school's counter until the student transaction commits.
+    incremented = organisation.code in SCHOOL_CODES and school.update(
+        student_number_high_water=F("student_number_high_water") + 1
+    )
+    if not incremented:
+        raise ValidationError({"student_number": "A student number cannot be issued for this institution."})
+    value = Organisation.objects.values_list("student_number_high_water", flat=True).get(pk=organisation.pk)
+    return f"{organisation.code}-{value:04d}"
+
+
 @transaction.atomic
 def create_student(actor, organisation, validated_data, contacts):
+    student_number = _allocate_student_number(organisation)
     student = StudentRecord(
         person=Person.objects.create(),
         organisation=organisation,
         created_by=actor,
         updated_by=actor,
+        student_number=student_number,
         **validated_data,
     )
     student.save()
     for contact_data in contacts:
         EmergencyContact.objects.create(student_record=student, **contact_data)
-    _audit(actor, student, "student.created", validated_data.keys())
+    _audit(actor, student, "student.created", [*validated_data, "student_number"])
     return student
 
 

@@ -23,7 +23,7 @@ Routes are under `/api/v1/students/`. Require authentication and an active insti
 | Method | Path relative to `/api/v1/students/` | Behaviour |
 | --- | --- | --- |
 | `GET` | `/` | Supports `q`, `status` and `include_archived=true`. Archived records are omitted by default. `page` or `page_size` opts into pagination. |
-| `POST` | `/` | Creates the student and person using a caller-supplied `student_number`. Accepts optional nested `emergency_contacts`. |
+| `POST` | `/` | Creates a student with a server-issued `student_number`. See [student creation](#student-creation-0026). |
 | `GET`, `PATCH` | `/{student_id}/` | Reads or edits a selected-school record. `PATCH` requires the current `version`. |
 | `POST` | `/{student_id}/archive/` | Requires the current `version` and preserves lifecycle status. |
 | `GET` | `/{student_id}/history/` | Returns current audit metadata, including actor email and changed-field names. The read-only metadata policy and full old/new history remain open for 2.9. |
@@ -69,3 +69,26 @@ Both full suites exited 1 for two existing tests. Both names also failed on an u
 Ruff, Django system checks and migration drift passed. Django checks and drift ran on both databases. `python -m pip check` reported no broken requirements in the Python 3.12.10 test environment. `git diff --check` passed.
 
 To reproduce from the committed checkpoint, use the versions in `backend/requirements.lock` and run from `backend/`. For PostgreSQL, set the local `POSTGRES_*` variables for a disposable PostgreSQL 17 instance with permission to create a fresh test database, then run `python manage.py migrate --noinput` and `python -m pytest -q -ra --tb=short --create-db`. With `POSTGRES_DB` unset, the same pytest command uses SQLite. Run `ruff check .`, `python manage.py check`, `python manage.py makemigrations --check --dry-run` and `python -m pip check` in the same test environment.
+
+## Student creation (002.6)
+
+`POST /api/v1/students/` requires a current session, `X-CSRFToken`, and
+`X-Organisation-Code` for an institution where the caller is an administrator
+or administrative staff member. Send `legal_first_name`, `legal_last_name`,
+and `date_of_birth` (ISO `YYYY-MM-DD`). The existing middle names, gender,
+nationality, email, phone, address fields, and nested emergency contacts
+remain optional. Future dates of birth return a field-keyed `400`.
+
+Success returns `201` with the existing student response, including the
+record UUID in `id` and the assigned school ID in `student_number`.
+Existing IDs are preserved. Clients that previously sent `student_number`
+must remove it from create and update requests. Supplying the server-owned
+field now returns a field-keyed `400`, including when its value is null.
+
+The forward-only `organisations.0002_student_number_high_water` migration
+initialises each school's counter at its highest existing matching suffix
+without renumbering records. Stop old API writers during the migration and
+start the new code afterwards. The selected school's counter advances in the same transaction
+as the student, unverified person, and creation audit event. Failed saves roll
+back all four changes, and archiving or removing a record does not reset the
+counter.

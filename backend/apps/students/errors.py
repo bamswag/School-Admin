@@ -49,6 +49,7 @@ def _model_error(error):
     public_errors = {
         "date_of_birth": "Enter a valid date of birth that is not in the future.",
         "status": "Only active students can be completed or withdrawn.",
+        "student_number": "A student number cannot be issued for this institution.",
     }
     return {field: message for field, message in public_errors.items() if field in errors} or {
         "non_field_errors": "The student or contact data could not be saved. Check the submitted fields."

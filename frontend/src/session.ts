@@ -17,7 +17,7 @@ export function schoolsFor(session: Session) {
 }
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(readonly status: number, readonly body?: unknown) {
     super(`Request failed (${status})`);
   }
 }
@@ -80,6 +80,11 @@ export class InstitutionScope {
     if (response.status === 403 || response.status === 401) {
       this.clear();
       await this.onDenied();
+    }
+    if (response.status === 400) {
+      const body: unknown = await response.json().catch(() => undefined);
+      signal.throwIfAborted();
+      throw new ApiError(response.status, body);
     }
     if (!response.ok) throw new ApiError(response.status);
     const data: T = await response.json();
