@@ -1,0 +1,185 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import App from "./App";
+
+const route = "/app/students";
+const list = "/api/v1/students/";
+const student = {
+  id: "00000000-0000-4000-8000-000000000001",
+  student_number: "DEMO-001",
+  legal_first_name: "Avery",
+  legal_last_name: "Example",
+  status: "active",
+};
+const southStudent = { ...student, id: "00000000-0000-4000-8000-000000000002", legal_first_name: "Robin" };
+const north = {
+  role: "admin_staff",
+  organisation: { id: "north", code: "NORTH", name: "North Demo School", type: "institution" },
+};
+const south = {
+  role: "read_only",
+  organisation: { id: "south", code: "SOUTH", name: "South Demo School", type: "institution" },
+};
+const session = (memberships = [north, south]) => Response.json({
+  authenticated: true, user: { id: "staff", email: "staff@example.invalid" }, memberships,
+});
+const page = (results = [student], more = {}) =>
+  Response.json({ count: results.length, next: null, previous: null, results, ...more });
+const fetchMock = vi.fn<typeof fetch>();
+function wasRequested(path: string, code: string) {
+  return fetchMock.mock.calls.some(([url, init]) =>
+    url === path && new Headers(init?.headers).get("X-Organisation-Code") === code);
+}
+
+beforeEach(() => {
+  window.history.replaceState(null, "", route);
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it("navigates to the Students table from the authenticated dashboard", async () => {
+  window.history.replaceState(null, "", "/app/dashboard");
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page());
+  render(<App />);
+  fireEvent.click(await screen.findByRole("link", { name: "Students" }));
+  await screen.findByRole("table", { name: "Students" });
+  expect(window.location.pathname).toBe(route);
+  expect(wasRequested(list + "?page=1", "NORTH")).toBe(true);
+});
+
+it("loads pages through the scope, resets for search, and opens read-only detail", async () => {
+  fetchMock.mockResolvedValueOnce(session())
+    .mockResolvedValueOnce(page([student], { count: 26, next: "https://ignored.invalid/" }))
+    .mockResolvedValueOnce(page([southStudent], { count: 26, previous: "?page=1" }))
+    .mockResolvedValueOnce(page())
+    .mockResolvedValueOnce(Response.json({ ...student, email: "avery@example.invalid" }))
+    .mockResolvedValueOnce(page());
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  expect(screen.getByRole("columnheader", { name: "Student number" })).toBeTruthy();
+  expect(screen.getByText("Page 1 of 2")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByRole("link", { name: "Robin Example" });
+  expect(wasRequested(list + "?page=2", "NORTH")).toBe(true);
+  fireEvent.change(screen.getByLabelText("Search students"), { target: { value: " Avery & Co " } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Avery Example" }));
+  await screen.findByRole("heading", { name: "Avery Example" });
+  expect(screen.getByText("avery@example.invalid")).toBeTruthy();
+  expect(screen.queryByText("Date of birth")).toBeNull();
+  expect(wasRequested(list + "?page=1&q=Avery+%26+Co", "NORTH")).toBe(true);
+  expect(wasRequested(list + student.id + "/", "NORTH")).toBe(true);
+  fireEvent.click(screen.getByRole("link", { name: "Back to students" }));
+  await screen.findByRole("table", { name: "Students" });
+  expect(screen.getByText("Page 1 of 1")).toBeTruthy();
+});
+
+it("distinguishes loading, an empty institution, no search results and retry", async () => {
+  let complete!: (value: Response) => void;
+  fetchMock.mockResolvedValueOnce(session()).mockReturnValueOnce(new Promise((resolve) => { complete = resolve; }))
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce(page([]));
+  render(<App />);
+  await screen.findByText("Loading students…");
+  await act(async () => { complete(page([])); });
+  await screen.findByText("No students to display for this institution.");
+  fireEvent.change(screen.getByLabelText("Search students"), { target: { value: "fictional" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await screen.findByText("Could not load students. Try again.");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await screen.findByText("No students match your search.");
+});
+
+it("uses a generic unavailable state for a direct detail lookup", async () => {
+  window.history.replaceState(null, "", route + "/" + student.id);
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(new Response(null, { status: 404 }));
+  render(<App />);
+  await screen.findByText("This student record is unavailable.");
+  expect(screen.getByRole("link", { name: "Back to students" })).toBeTruthy();
+  expect(screen.queryByText("Avery Example")).toBeNull();
+});
+
+it("does not send a request for a malformed student link", async () => {
+  window.history.replaceState(null, "", route + "/invalid%2Fhistory");
+  fetchMock.mockResolvedValueOnce(session());
+  render(<App />);
+  await screen.findByText("This student record is unavailable.");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it("clears rows on school switch, rejects delayed old-school pages, and resets pagination", async () => {
+  let complete!: (value: Response) => void;
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page([student], { count: 26, next: "?page=2" }))
+    .mockReturnValueOnce(new Promise((resolve) => { complete = resolve; }))
+    .mockResolvedValueOnce(session()).mockResolvedValueOnce(page([southStudent]));
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByText("Loading students…");
+  fireEvent.change(screen.getByLabelText("Institution"), { target: { value: "SOUTH" } });
+  await screen.findByRole("link", { name: "Robin Example" });
+  await act(async () => { complete(page([student])); });
+  expect(screen.queryByText("Avery Example")).toBeNull();
+  expect(screen.getByText("Page 1 of 1")).toBeTruthy();
+  expect(wasRequested(list + "?page=1", "SOUTH")).toBe(true);
+  expect(fetchMock.mock.calls[2][1]?.signal?.aborted).toBe(true);
+});
+
+it("clears a denied detail on revocation and starts a fresh list for the remaining school", async () => {
+  window.history.replaceState(null, "", route + "/" + student.id);
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(session([south])).mockResolvedValueOnce(page([southStudent]));
+  render(<App />);
+  await screen.findByRole("link", { name: "Robin Example" });
+  expect(window.location.pathname).toBe(route);
+  expect(screen.queryByRole("option", { name: "North Demo School" })).toBeNull();
+  expect(screen.queryByText("Avery Example")).toBeNull();
+  expect(wasRequested(list + student.id + "/", "SOUTH")).toBe(false);
+});
+
+it("shows a permission state without automatically retrying a denied request in the same school", async () => {
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(session());
+  render(<App />);
+  await screen.findByText("You do not have permission for that action.");
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+it("drops a delayed detail response when switching institutions", async () => {
+  let complete!: (value: Response) => void;
+  window.history.replaceState(null, "", route + "/" + student.id);
+  fetchMock.mockResolvedValueOnce(session()).mockReturnValueOnce(new Promise((resolve) => { complete = resolve; }))
+    .mockResolvedValueOnce(session()).mockResolvedValueOnce(page([southStudent]));
+  render(<App />);
+  await screen.findByText("Loading student record…");
+  fireEvent.change(screen.getByLabelText("Institution"), { target: { value: "SOUTH" } });
+  await screen.findByRole("link", { name: "Robin Example" });
+  await act(async () => { complete(Response.json(student)); });
+  expect(window.location.pathname).toBe(route);
+  expect(screen.queryByText("Avery Example")).toBeNull();
+  expect(wasRequested(list + student.id + "/", "SOUTH")).toBe(false);
+});
+
+it("does not restore a detail URL from an expired session after a different user signs in", async () => {
+  window.history.replaceState(null, "", route + "/" + student.id);
+  fetchMock.mockResolvedValueOnce(session())
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(Response.json({ authenticated: false, user: null, memberships: [] }))
+    .mockResolvedValueOnce(Response.json({
+      authenticated: true, user: { id: "other", email: "other@example.invalid" }, memberships: [south],
+    }));
+  render(<App />);
+  await screen.findByText("Your session expired. Sign in again.");
+  fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "other@example.invalid" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "synthetic" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await screen.findByRole("heading", { name: "South Demo School" });
+  expect(window.location.pathname).toBe("/app/dashboard");
+  expect(wasRequested(list + student.id + "/", "SOUTH")).toBe(false);
+});

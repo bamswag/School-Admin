@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { ApiError, InstitutionScope, schoolsFor, sessionRequest, type Session } from "./session";
+import { Students, studentsPath, studentRoute } from "./Students";
 import "./index.css";
 
 const dashboardPath = "/app/dashboard";
@@ -16,7 +17,7 @@ type View =
   | { page: "loading"; message: string }
   | { page: "retry"; action: "session" | "logout"; message: string; preferred?: string }
   | { page: "login"; message?: string }
-  | { page: "workspace"; schools: ReturnType<typeof schoolsFor>; selected?: string; message?: string };
+  | { page: "workspace"; schools: ReturnType<typeof schoolsFor>; selected?: string; message?: string; denied: boolean };
 
 export default function App() {
   const [view, setView] = useState<View>({ page: "loading", message: "Checking your session…" });
@@ -28,6 +29,13 @@ export default function App() {
   const signingOut = useRef(false);
   const idleTimer = useRef<number | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [path, setPath] = useState(window.location.pathname);
+  const requestedPath = useRef(dashboardPath);
+
+  function replacePath(path: string) {
+    if (window.location.pathname !== path) window.history.replaceState(null, "", path);
+    setPath(path);
+  }
 
   function clearWorkspace() {
     scope.current?.clear();
@@ -46,7 +54,10 @@ export default function App() {
     userId.current = session.authenticated ? session.user?.id : undefined;
     if (!session.authenticated) {
       selected.current = undefined;
-      if (window.location.pathname !== loginPath) window.history.replaceState(null, "", loginPath);
+      const currentPath = window.location.pathname;
+      if (previous) requestedPath.current = dashboardPath;
+      else if (studentRoute(currentPath)) requestedPath.current = currentPath;
+      replacePath(loginPath);
       setView({ page: "login", message: previous ? "Your session expired. Sign in again." : undefined });
       return;
     }
@@ -58,9 +69,14 @@ export default function App() {
     selected.current = code;
     if (code) scope.current = new InstitutionScope(code, () => refresh(code, true), scheduleSessionCheck);
     scheduleSessionCheck();
-    if (window.location.pathname !== dashboardPath) window.history.replaceState(null, "", dashboardPath);
+    const currentPath = window.location.pathname;
+    const target = currentPath === loginPath ? requestedPath.current : currentPath;
+    requestedPath.current = dashboardPath;
+    const route = studentRoute(target);
+    replacePath(code && route ? (revoked || (!sameUser && previous) ? studentsPath : target) : dashboardPath);
     setView({
       page: "workspace", schools, selected: code,
+      denied: denied && !revoked && sameUser,
       message: revoked ? "Your institution access changed." :
         denied ? "You do not have permission for that action." : undefined,
     });
@@ -102,7 +118,7 @@ export default function App() {
 
   useEffect(() => {
     if (view.page !== "loading") heading.current?.focus();
-  }, [view.page, view.page === "workspace" ? view.selected : undefined]);
+  }, [view.page, view.page === "workspace" ? view.selected : undefined, path]);
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -150,12 +166,14 @@ export default function App() {
     clearWorkspace();
     selected.current = undefined;
     userId.current = undefined;
+    requestedPath.current = dashboardPath;
     setView({ page: "loading", message: "Signing out…" });
     try {
       if (retry) await sessionRequest("session", controller.signal);
       const session = await sessionRequest("logout", controller.signal);
       if (!controller.signal.aborted) {
         signingOut.current = false;
+        replacePath(loginPath);
         showSession(session);
       }
     } catch {
@@ -170,12 +188,22 @@ export default function App() {
   function switchInstitution(code: string) {
     if (view.page !== "workspace" || code === selected.current ||
       !view.schools.some(({ organisation }) => organisation.code === code)) return;
+    if (studentRoute(path)?.id) replacePath(studentsPath);
     void refresh(code);
+  }
+
+  function follow(event: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (window.location.pathname !== href) window.history.pushState(null, "", href);
+    setPath(href);
+    if (href === dashboardPath) void refresh();
   }
 
   const current = view.page === "workspace"
     ? view.schools.find(({ organisation }) => organisation.code === view.selected)
     : undefined;
+  const route = studentRoute(path);
 
   return (
     <>
@@ -194,11 +222,10 @@ export default function App() {
       {view.page === "workspace" && current && (
         <div className="workspace-bar">
           <nav aria-label="Institution navigation">
-            <a href={dashboardPath} aria-current="page" onClick={(event) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              event.preventDefault();
-              void refresh();
-            }}>Dashboard</a>
+            <a href={dashboardPath} aria-current={route ? undefined : "page"}
+              onClick={(event) => follow(event, dashboardPath)}>Dashboard</a>
+            <a href={studentsPath} aria-current={route ? (route.id ? "location" : "page") : undefined}
+              onClick={(event) => follow(event, studentsPath)}>Students</a>
           </nav>
           <div className="switcher">
             <label htmlFor="institution">Institution</label>
@@ -236,10 +263,24 @@ export default function App() {
         )}
         {view.page === "workspace" && (
           <>
-            <h1 ref={heading} tabIndex={-1}>{current?.organisation.name ?? "No institution access"}</h1>
             {view.message && <p role="status">{view.message}</p>}
-            {current ? <p>Institution dashboard</p> :
-              <p>Your account has no active institution membership. Contact your institution administrator if you need access.</p>}
+            {current && route && scope.current ? (
+              view.denied ? (
+                <>
+                  <h1 ref={heading} tabIndex={-1}>Students</h1>
+                  <button onClick={() => void refresh()}>Retry</button>
+                </>
+              ) : (
+                <Students key={`${userId.current}:${current.organisation.id}`} scope={scope.current} institution={current.organisation.name}
+                  studentId={route.id} heading={heading} follow={follow} />
+              )
+            ) : (
+              <>
+                <h1 ref={heading} tabIndex={-1}>{current?.organisation.name ?? "No institution access"}</h1>
+                {current ? <p>Institution dashboard</p> :
+                  <p>Your account has no active institution membership. Contact your institution administrator if you need access.</p>}
+              </>
+            )}
           </>
         )}
       </main>

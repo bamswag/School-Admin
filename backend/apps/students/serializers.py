@@ -33,6 +33,13 @@ class EmergencyContactSerializer(RejectUnsupportedFields, serializers.ModelSeria
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
+class StudentListSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StudentRecord
+        fields = ["id", "student_number", "legal_first_name", "legal_middle_names", "legal_last_name", "status"]
+        read_only_fields = fields
+
+
 class StudentRecordSerializer(serializers.ModelSerializer):
     person_id = serializers.UUIDField(read_only=True)
     emergency_contacts = EmergencyContactSerializer(many=True, read_only=True)

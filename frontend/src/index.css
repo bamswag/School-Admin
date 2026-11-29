@@ -77,3 +77,26 @@ button:disabled { cursor: wait; opacity: 0.75; }
 .switcher { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; min-width: 0; }
 nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 650; }
 .workspace { padding-block: 2rem; }
+
+.workspace-bar nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+.workspace-bar a[aria-current="page"] { text-decoration-thickness: 0.16rem; }
+.student-search { max-width: 34rem; }
+.student-search > div { display: flex; align-items: start; gap: 0.5rem; }
+.student-results { margin-top: 1.5rem; }
+.student-results table { border-collapse: collapse; width: 100%; margin-top: 0.75rem; background: #fff; }
+.student-results th, .student-results td {
+  border-bottom: 1px solid #ccd5ce;
+  padding: 0.65rem clamp(0.25rem, 2vw, 1rem);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.student-results thead th { background: #e6ede8; }
+.student-results tbody th { font-weight: 600; }
+.student-results th a { display: inline-block; min-height: 24px; }
+.pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 0.65rem; margin-top: 1rem; }
+.pagination [aria-disabled="true"] { color: #4d5f56; background: #e6ede8; cursor: default; }
+.back-link { display: inline-block; margin-bottom: 0.75rem; min-height: 24px; }
+.student-detail { max-width: 38rem; background: #fff; }
+.student-detail div { padding: 0.75rem 1rem; border-bottom: 1px solid #ccd5ce; }
+.student-detail dt { font-weight: 650; }
+.student-detail dd { margin: 0; overflow-wrap: anywhere; }

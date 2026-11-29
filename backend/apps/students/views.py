@@ -10,11 +10,13 @@ from apps.organisations.models import Organisation
 
 from .errors import public_student_error
 from .models import EmergencyContact, StudentRecord
+from .pagination import StudentListPagination
 from .serializers import (
     AuditEventSerializer,
     EmergencyContactSerializer,
     StudentArchiveSerializer,
     StudentCreateSerializer,
+    StudentListSerializer,
     StudentRecordSerializer,
     StudentUpdateSerializer,
 )
@@ -34,6 +36,7 @@ def get_scoped_object(queryset, **filters):
 class StudentRecordViewSet(viewsets.GenericViewSet):
     http_method_names = ["get", "post", "patch", "head", "options"]
     serializer_class = StudentRecordSerializer
+    pagination_class = StudentListPagination
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
@@ -84,7 +87,11 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
         return queryset
 
     def list(self, request):
-        return Response(StudentRecordSerializer(self.get_queryset(), many=True).data)
+        queryset = self.get_queryset()
+        page = self.paginate_queryset(queryset.prefetch_related(None).only(*StudentListSerializer.Meta.fields))
+        if page is not None:
+            return self.get_paginated_response(StudentListSerializer(page, many=True).data)
+        return Response(StudentRecordSerializer(queryset, many=True).data)
 
     def retrieve(self, request, pk=None):
         return Response(StudentRecordSerializer(get_scoped_object(self.get_queryset(), pk=pk)).data)
