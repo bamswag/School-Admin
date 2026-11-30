@@ -3,6 +3,7 @@ from logging import getLogger
 from django.core.exceptions import NON_FIELD_ERRORS
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import DatabaseError, IntegrityError
+from django.http import Http404
 from rest_framework import exceptions, status
 
 from .models import EmergencyContact, StudentRecord
@@ -50,6 +51,7 @@ def _model_error(error):
         "date_of_birth": "Enter a valid date of birth that is not in the future.",
         "status": "Only active students can be completed or withdrawn.",
         "student_number": "A student number cannot be issued for this institution.",
+        "emergency_contacts": "A student can have at most two emergency contacts.",
     }
     return {field: message for field, message in public_errors.items() if field in errors} or {
         "non_field_errors": "The student or contact data could not be saved. Check the submitted fields."
@@ -71,6 +73,8 @@ def public_student_error(error):
         return Conflict(str(error))
     if isinstance(error, ModelValidationError):
         return exceptions.ValidationError(_model_error(error))
+    if isinstance(error, Http404):
+        return exceptions.NotFound()
     if isinstance(error, exceptions.ParseError):
         return exceptions.ParseError("Malformed request body.")
     if isinstance(error, IntegrityError):

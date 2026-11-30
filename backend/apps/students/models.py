@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -71,6 +71,19 @@ class StudentRecord(models.Model):
         return super().save(*args, **kwargs)
 
 
+MAX_EMERGENCY_CONTACTS = 2
+CONTACT_CAP_MESSAGE = "This student already has two emergency contacts."
+CONTACT_RECOVERY_WINDOW = timedelta(hours=48)
+
+
+class EmergencyContactQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(removed_at__isnull=True)
+
+    def recoverable(self, now):
+        return self.filter(removed_at__gt=now - CONTACT_RECOVERY_WINDOW)
+
+
 class EmergencyContact(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     student_record = models.ForeignKey(StudentRecord, on_delete=models.PROTECT, related_name="emergency_contacts")
@@ -79,18 +92,27 @@ class EmergencyContact(models.Model):
     phone = models.CharField(max_length=32)
     email = models.EmailField(blank=True)
     is_primary = models.BooleanField(default=False)
+    removed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = EmergencyContactQuerySet.as_manager()
 
     class Meta:
         ordering = ["-is_primary", "full_name", "id"]
         constraints = [
             models.UniqueConstraint(
                 fields=["student_record"],
-                condition=models.Q(is_primary=True),
+                condition=models.Q(is_primary=True, removed_at__isnull=True),
                 name="one_primary_contact_per_student",
             )
         ]
+
+    @property
+    def restore_until(self):
+        if self.removed_at is not None:
+            return self.removed_at + CONTACT_RECOVERY_WINDOW
+        return None
 
     def save(self, *args, **kwargs):
         self.full_clean()

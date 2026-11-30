@@ -112,3 +112,49 @@ and a subsequent save requires a new explicit action.
 
 The backend write path is unchanged. PostgreSQL contention was verified at
 `a822b7c` and covered by the 2.6 PostgreSQL suite at `b15ff00`.
+
+## Emergency contacts (002.8)
+
+Use `/api/v1/students/{student_id}/emergency-contacts/` with the selected
+`X-Organisation-Code`. `GET` lists active contacts. `POST` adds a contact and
+`PATCH {contact_id}/` edits one. The fields are `full_name`, `relationship`,
+`phone`, optional `email`, and optional `is_primary`. Write requests use the
+current `X-CSRFToken`. Only institution admins and administrative staff can
+write or access recovery for a non-archived student.
+
+`POST {contact_id}/remove/` returns `200` with `id`, `removed_at`, and
+`restore_until`. `GET removed/` lists contacts eligible for recovery with those
+three fields plus `full_name`. `POST {contact_id}/restore/` returns the full
+active contact with the same ID. Undo expires 48 hours after removal and needs
+a free slot. A restored contact comes back as regular if another is primary.
+Removal hides a contact from ordinary responses and frees its slot immediately.
+
+The maximum is two active contacts. A nested create above the limit returns a
+field-keyed `400`; adding or restoring when full returns `409` with
+`This student already has two emergency contacts.` Archived students remain
+viewable and return `409` for otherwise eligible contact writes. Role denials
+return `403`; unavailable, expired, foreign and wrong-parent contacts return
+generic `404`s. Each successful write commits its audit event atomically.
+
+Apply the forward-only `students.0003_emergency_contact_recovery` migration
+with old application instances stopped. Once removal is enabled, keep old
+instances retired during recovery or rollback because their serializers can
+expose removed contacts. Existing rows remain active, and the
+one-primary constraint applies to active contacts. Inspect the target database
+for legacy students over the cap before rollout; retain their contacts and
+block adds or restores until a slot is free. The checkout's local SQLite file
+had no contact table, so a populated local count could not be verified.
+
+Verification on the `b0e7c4d` baseline: 114 backend tests passed on disposable
+PostgreSQL, including contested adds and add versus restore. SQLite passed
+110 tests and skipped four PostgreSQL-only lock tests. Independent database
+verification preserved three legacy contacts through a populated upgrade and
+confirmed the one-primary constraint, rollback and actual lock contention.
+Django checks, migration drift, Ruff and Git diff checks passed.
+
+Frontend & UX reported 47 tests passing, plus typecheck and production build.
+Chrome against migrated synthetic data covered add, edit, removal, restore,
+read-only and archived views, and school switching with a draft. Keyboard
+checks passed, and axe reported no violations on the tested contact form,
+validation and recovery states at 360px. Manual screen reader tests, other
+browsers, and GitHub CI remain unverified.

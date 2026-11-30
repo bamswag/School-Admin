@@ -7,7 +7,7 @@ from django.utils import timezone
 from apps.identity.models import Person
 from apps.organisations.models import Organisation
 
-from .models import AuditEvent, EmergencyContact, StudentRecord
+from .models import CONTACT_CAP_MESSAGE, MAX_EMERGENCY_CONTACTS, AuditEvent, EmergencyContact, StudentRecord
 
 
 class StudentConflict(Exception):
@@ -55,6 +55,8 @@ def _allocate_student_number(organisation):
 
 @transaction.atomic
 def create_student(actor, organisation, validated_data, contacts):
+    if len(contacts) > MAX_EMERGENCY_CONTACTS:
+        raise ValidationError({"emergency_contacts": "A student can have at most two emergency contacts."})
     student_number = _allocate_student_number(organisation)
     student = StudentRecord(
         person=Person.objects.create(),
@@ -111,11 +113,21 @@ def archive_student(actor, student, expected_version):
     return student
 
 
+def require_contact_writer(student):
+    if student.archived_at:
+        raise StudentConflict("Archived student records are read-only.")
+
+
+def _require_contact_slot(active_contacts):
+    if active_contacts.count() >= MAX_EMERGENCY_CONTACTS:
+        raise StudentConflict(CONTACT_CAP_MESSAGE)
+
+
 @transaction.atomic
 def create_contact(actor, student, validated_data):
     student = _lock_student(student)
-    if student.archived_at:
-        raise StudentConflict("Archived student records are read-only.")
+    require_contact_writer(student)
+    _require_contact_slot(student.emergency_contacts.active())
     contact = EmergencyContact.objects.create(student_record=student, **validated_data)
     _audit(actor, student, "contact.created", validated_data.keys())
     return contact
@@ -124,9 +136,8 @@ def create_contact(actor, student, validated_data):
 @transaction.atomic
 def update_contact(actor, student, contact, validated_data):
     student = _lock_student(student)
-    if student.archived_at:
-        raise StudentConflict("Archived student records are read-only.")
-    contact = get_object_or_404(student.emergency_contacts.all(), pk=contact.pk)
+    require_contact_writer(student)
+    contact = get_object_or_404(student.emergency_contacts.active(), pk=contact.pk)
     changed_fields = []
     for field, value in validated_data.items():
         if getattr(contact, field) != value:
@@ -134,4 +145,32 @@ def update_contact(actor, student, contact, validated_data):
             changed_fields.append(field)
     contact.save()
     _audit(actor, student, "contact.updated", changed_fields)
+    return contact
+
+
+@transaction.atomic
+def remove_contact(actor, student, contact):
+    student = _lock_student(student)
+    require_contact_writer(student)
+    contact = get_object_or_404(student.emergency_contacts.active(), pk=contact.pk)
+    contact.removed_at = timezone.now()
+    contact.save(update_fields=["removed_at", "updated_at"])
+    _audit(actor, student, "contact.removed", ["removed_at"])
+    return contact
+
+
+@transaction.atomic
+def restore_contact(actor, student, contact):
+    student = _lock_student(student)
+    require_contact_writer(student)
+    contact = get_object_or_404(student.emergency_contacts.recoverable(timezone.now()), pk=contact.pk)
+    active_contacts = student.emergency_contacts.active()
+    _require_contact_slot(active_contacts)
+    changed_fields = ["removed_at"]
+    if contact.is_primary and active_contacts.filter(is_primary=True).exists():
+        contact.is_primary = False
+        changed_fields.append("is_primary")
+    contact.removed_at = None
+    contact.save(update_fields=[*changed_fields, "updated_at"])
+    _audit(actor, student, "contact.restored", changed_fields)
     return contact

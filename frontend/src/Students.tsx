@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type Ref
 import { ApiError, type InstitutionScope } from "./session";
 import { StudentEdit, type EditableStudent } from "./StudentEdit";
 import type { DraftState } from "./StudentCreate";
+import { EmergencyContacts, type Contact } from "./EmergencyContacts";
 
 export const studentsPath = "/app/students";
 export const newStudentPath = studentsPath + "/new";
@@ -27,7 +28,7 @@ type StudentRow = {
   status?: string;
 };
 
-type StudentDetail = StudentRow & EditableStudent;
+type StudentDetail = StudentRow & EditableStudent & { emergency_contacts?: Contact[] };
 
 type StudentPage = {
   count: number;
@@ -227,6 +228,8 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
           ))}
         </dl>
       )}
+      {student && <EmergencyContacts scope={scope} studentId={student.id}
+        initialContacts={student.emergency_contacts ?? []} canManage={canCreate && !student.archived_at} draft={draft} />}
     </>
   );
 }

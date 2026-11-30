@@ -1,5 +1,6 @@
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import Http404
+from django.utils import timezone
 from rest_framework import exceptions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
@@ -13,6 +14,7 @@ from .models import EmergencyContact, StudentRecord
 from .pagination import StudentListPagination
 from .serializers import (
     AuditEventSerializer,
+    ContactRecoverySerializer,
     EmergencyContactSerializer,
     StudentArchiveSerializer,
     StudentCreateSerializer,
@@ -20,7 +22,16 @@ from .serializers import (
     StudentRecordSerializer,
     StudentUpdateSerializer,
 )
-from .services import archive_student, create_contact, create_student, update_contact, update_student
+from .services import (
+    archive_student,
+    create_contact,
+    create_student,
+    remove_contact,
+    require_contact_writer,
+    restore_contact,
+    update_contact,
+    update_student,
+)
 
 WRITE_ROLES = {Membership.Role.INSTITUTION_ADMIN, Membership.Role.ADMIN_STAFF}
 INSTITUTION_ROLES = WRITE_ROLES | {Membership.Role.READ_ONLY}
@@ -47,14 +58,18 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
 
     def get_membership(self):
         if not hasattr(self, "_membership"):
-            self._membership = Membership.objects.filter(
-                user=self.request.user,
-                organisation__code=self.request.headers.get("X-Organisation-Code"),
-                organisation__organisation_type=Organisation.Type.INSTITUTION,
-                organisation__is_active=True,
-                active=True,
-                role__in=INSTITUTION_ROLES,
-            ).select_related("organisation").first()
+            self._membership = (
+                Membership.objects.filter(
+                    user=self.request.user,
+                    organisation__code=self.request.headers.get("X-Organisation-Code"),
+                    organisation__organisation_type=Organisation.Type.INSTITUTION,
+                    organisation__is_active=True,
+                    active=True,
+                    role__in=INSTITUTION_ROLES,
+                )
+                .select_related("organisation")
+                .first()
+            )
         if self._membership is None:
             raise exceptions.PermissionDenied("An active institution membership is required.")
         return self._membership
@@ -65,7 +80,9 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
 
     def get_queryset(self):
         queryset = StudentRecord.objects.filter(organisation=self.get_membership().organisation).prefetch_related(
-            "emergency_contacts"
+            Prefetch(
+                "emergency_contacts", queryset=EmergencyContact.objects.active(), to_attr="active_emergency_contacts"
+            )
         )
         if self.action == "list" and self.request.query_params.get("include_archived") != "true":
             queryset = queryset.filter(archived_at__isnull=True)
@@ -136,7 +153,7 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
             self.require_writer()
         student = get_scoped_object(self.get_queryset(), pk=pk)
         if request.method in {"GET", "HEAD"}:
-            return Response(EmergencyContactSerializer(student.emergency_contacts.all(), many=True).data)
+            return Response(EmergencyContactSerializer(student.active_emergency_contacts, many=True).data)
         serializer = EmergencyContactSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         contact = create_contact(request.user, student, serializer.validated_data)
@@ -145,14 +162,39 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
     @action(
         detail=True,
         methods=["patch"],
-        url_path=r"emergency-contacts/(?P<contact_id>[^/.]+)",
+        url_path=r"emergency-contacts/(?P<contact_id>(?!removed/)[^/.]+)",
         url_name="emergency-contact-detail",
     )
     def emergency_contact_detail(self, request, pk=None, contact_id=None):
         self.require_writer()
         student = get_scoped_object(self.get_queryset(), pk=pk)
-        contact = get_scoped_object(EmergencyContact.objects.filter(student_record=student), pk=contact_id)
+        contact = get_scoped_object(student.emergency_contacts.active(), pk=contact_id)
         serializer = EmergencyContactSerializer(contact, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         contact = update_contact(request.user, student, contact, serializer.validated_data)
+        return Response(EmergencyContactSerializer(contact).data)
+
+    @action(detail=True, methods=["get"], url_path="emergency-contacts/removed")
+    def removed_emergency_contacts(self, request, pk=None):
+        self.require_writer()
+        student = get_scoped_object(self.get_queryset(), pk=pk)
+        require_contact_writer(student)
+        contacts = student.emergency_contacts.recoverable(timezone.now()).order_by("-removed_at", "id")
+        return Response(ContactRecoverySerializer(contacts, many=True).data)
+
+    @action(detail=True, methods=["post"], url_path=r"emergency-contacts/(?P<contact_id>[^/.]+)/remove")
+    def remove_emergency_contact(self, request, pk=None, contact_id=None):
+        self.require_writer()
+        student = get_scoped_object(self.get_queryset(), pk=pk)
+        contact = get_scoped_object(student.emergency_contacts.active(), pk=contact_id)
+        contact = remove_contact(request.user, student, contact)
+        data = ContactRecoverySerializer(contact).data
+        return Response({field: data[field] for field in ("id", "removed_at", "restore_until")})
+
+    @action(detail=True, methods=["post"], url_path=r"emergency-contacts/(?P<contact_id>[^/.]+)/restore")
+    def restore_emergency_contact(self, request, pk=None, contact_id=None):
+        self.require_writer()
+        student = get_scoped_object(self.get_queryset(), pk=pk)
+        contact = get_scoped_object(student.emergency_contacts.recoverable(timezone.now()), pk=contact_id)
+        contact = restore_contact(request.user, student, contact)
         return Response(EmergencyContactSerializer(contact).data)

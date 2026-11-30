@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from rest_framework import serializers
 from rest_framework.utils.html import is_html_input
 
-from .models import AuditEvent, EmergencyContact, StudentRecord
+from .models import MAX_EMERGENCY_CONTACTS, AuditEvent, EmergencyContact, StudentRecord
 
 
 class RejectUnsupportedFields:
@@ -40,9 +40,24 @@ class StudentListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class ContactRecoverySerializer(serializers.ModelSerializer):
+    restore_until = serializers.DateTimeField(read_only=True)
+
+    class Meta:
+        model = EmergencyContact
+        fields = ["id", "full_name", "removed_at", "restore_until"]
+        read_only_fields = fields
+
+
 class StudentRecordSerializer(serializers.ModelSerializer):
     person_id = serializers.UUIDField(read_only=True)
-    emergency_contacts = EmergencyContactSerializer(many=True, read_only=True)
+    emergency_contacts = serializers.SerializerMethodField()
+
+    def get_emergency_contacts(self, student):
+        contacts = getattr(student, "active_emergency_contacts", None)
+        if contacts is None:
+            contacts = student.emergency_contacts.active()
+        return EmergencyContactSerializer(contacts, many=True).data
 
     class Meta:
         model = StudentRecord
@@ -98,6 +113,8 @@ class StudentCreateSerializer(RejectUnsupportedFields, serializers.ModelSerializ
         ]
 
     def validate_emergency_contacts(self, contacts):
+        if len(contacts) > MAX_EMERGENCY_CONTACTS:
+            raise serializers.ValidationError("A student can have at most two emergency contacts.")
         if sum(contact.get("is_primary", False) for contact in contacts) > 1:
             raise serializers.ValidationError("Only one emergency contact can be primary.")
         return contacts
