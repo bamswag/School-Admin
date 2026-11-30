@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type RefObject } from "react";
 import { ApiError, type InstitutionScope } from "./session";
+import { StudentEdit, type EditableStudent } from "./StudentEdit";
+import type { DraftState } from "./StudentCreate";
 
 export const studentsPath = "/app/students";
 export const newStudentPath = studentsPath + "/new";
@@ -7,11 +9,13 @@ const studentsApi = "/api/v1/students/";
 const pageSize = 25;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function studentRoute(path: string): { id?: string; create?: true } | undefined {
+export function studentRoute(path: string): { id?: string; create?: true; edit?: boolean } | undefined {
   if (path === studentsPath || path === studentsPath + "/") return {};
   if (path === newStudentPath || path === newStudentPath + "/") return { create: true };
-  const match = /^\/app\/students\/([^/]+)\/?$/.exec(path);
-  return match ? { id: match[1] } : undefined;
+  const match = /^\/app\/students\/([^/]+)(\/edit)?\/?$/.exec(path);
+  if (!match) return undefined;
+  const id = match[1];
+  return { id: uuid.test(id) ? id.toLowerCase() : id, edit: !!match[2] };
 }
 
 type StudentRow = {
@@ -23,10 +27,7 @@ type StudentRow = {
   status?: string;
 };
 
-type StudentDetail = StudentRow & Partial<Record<
-  "date_of_birth" | "gender" | "nationality" | "email" | "phone" | "address_line_1" |
-  "address_line_2" | "city" | "region" | "postcode" | "country" | "archived_at", string | null
->>;
+type StudentDetail = StudentRow & EditableStudent;
 
 type StudentPage = {
   count: number;
@@ -79,7 +80,14 @@ type ScreenProps = {
   follow: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 };
 
-export function Students({ studentId, canCreate, ...props }: ScreenProps & { studentId?: string; canCreate: boolean }) {
+type EditingProps = {
+  canCreate: boolean;
+  editing?: boolean;
+  draft: RefObject<DraftState>;
+  onSaved: (student: EditableStudent, scope: InstitutionScope) => void;
+};
+
+export function Students({ studentId, ...props }: ScreenProps & EditingProps & { studentId?: string }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState({ query: "", page: 1 });
 
@@ -88,13 +96,13 @@ export function Students({ studentId, canCreate, ...props }: ScreenProps & { stu
     setFilter({ query: search.trim(), page: 1 });
   }
 
-  if (studentId) return <Detail {...props} studentId={studentId} />;
+  if (studentId) return <Detail key={`${studentId}:${props.editing}`} {...props} studentId={studentId} />;
 
   return (
     <>
       <div className="students-title">
         <h1 ref={props.heading} tabIndex={-1}>Students</h1>
-        {canCreate && <a href={newStudentPath} onClick={(event) => props.follow(event, newStudentPath)}>New student</a>}
+        {props.canCreate && <a href={newStudentPath} onClick={(event) => props.follow(event, newStudentPath)}>New student</a>}
       </div>
       <p>{props.institution}</p>
       <form className="student-search" onSubmit={submitSearch} role="search" aria-label="Students">
@@ -170,13 +178,21 @@ function StudentResults({ scope, follow, filter, changePage }: Pick<ScreenProps,
   );
 }
 
-function Detail({ scope, institution, heading, follow, studentId }: ScreenProps & { studentId: string }) {
+function Detail({ scope, institution, heading, follow, studentId, canCreate, editing, draft, onSaved }:
+  ScreenProps & EditingProps & { studentId: string }) {
   const validId = uuid.test(studentId);
   const { result, retry } = useStudentRequest<StudentDetail>(scope, validId ? studentsApi + studentId + "/" : null);
   const student = result?.data;
   const missing = !validId || (result?.error instanceof ApiError && result.error.status === 404);
+  const detailPath = `${studentsPath}/${studentId}`;
+  const canEdit = !!student && canCreate && !student.archived_at && Number.isInteger(student.version);
+  if (student && editing && canEdit) {
+    return <StudentEdit student={student} scope={scope} institution={institution} heading={heading}
+      draft={draft} detailPath={detailPath} follow={follow} onSaved={onSaved} />;
+  }
   const fields = student && [
     ["Student number", student.student_number],
+    ["Version", student.version],
     ["Status", student.status && statusLabels[student.status]],
     ["Date of birth", student.date_of_birth],
     ["Gender", student.gender],
@@ -189,8 +205,13 @@ function Detail({ scope, institution, heading, follow, studentId }: ScreenProps 
   return (
     <>
       <a className="back-link" href={studentsPath} onClick={(event) => follow(event, studentsPath)}>Back to students</a>
-      <h1 ref={heading} tabIndex={-1}>{student ? studentName(student) : "Student record"}</h1>
+      <div className="students-title">
+        <h1 ref={heading} tabIndex={-1}>{student ? studentName(student) : "Student record"}</h1>
+        {canEdit && <a href={detailPath + "/edit"} onClick={(event) => follow(event, detailPath + "/edit")}>Edit student</a>}
+      </div>
       <p>{institution}</p>
+      {student && editing && !canEdit && !student.archived_at &&
+        <p role="status">You do not have permission to edit this student.</p>}
       {!result && !missing && <p role="status">Loading student record…</p>}
       {(missing || result) && !student && (
         <>

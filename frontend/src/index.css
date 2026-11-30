@@ -109,3 +109,4 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
 .create-field p { margin: 0 0 0.5rem; }
 .create-field input[aria-invalid="true"] { border-color: #82341e; }
 .create-actions { display: flex; align-items: center; gap: 1rem; }
+.edit-review { margin-block: 1rem; overflow-wrap: anywhere; }

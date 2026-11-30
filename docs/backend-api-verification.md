@@ -92,3 +92,23 @@ start the new code afterwards. The selected school's counter advances in the sam
 as the student, unverified person, and creation audit event. Failed saves roll
 back all four changes, and archiving or removing a record does not reset the
 counter.
+
+## Student editing (002.7)
+
+The editor at `/app/students/:id/edit` uses the existing GET and PATCH
+`/api/v1/students/{id}/` endpoints. It submits only changed legal name,
+date of birth, gender, nationality, email, phone, and address fields, plus
+the integer `version` that was loaded into the form. It sends the selected
+`X-Organisation-Code` and current `X-CSRFToken`. Success is `200` with
+the saved record and incremented version. The editor keeps identity,
+institution, status, archive, history, and contacts outside its save payload.
+
+Validation failures use field-keyed `400` responses. The existing API returns
+`403` for a missing writer permission and generic `404` for unavailable
+records. An archived record or a stale version returns `409` with distinct
+`detail` text. A stale edit retains its draft while the user fetches and
+compares the latest version. Loading the latest version requires confirmation
+and a subsequent save requires a new explicit action.
+
+The backend write path is unchanged. PostgreSQL contention was verified at
+`a822b7c` and covered by the 2.6 PostgreSQL suite at `b15ff00`.

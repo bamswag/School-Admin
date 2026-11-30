@@ -81,7 +81,7 @@ export class InstitutionScope {
       this.clear();
       await this.onDenied();
     }
-    if (response.status === 400) {
+    if (response.status === 400 || response.status === 409) {
       const body: unknown = await response.json().catch(() => undefined);
       signal.throwIfAborted();
       throw new ApiError(response.status, body);

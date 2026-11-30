@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "re
 import { ApiError, InstitutionScope, schoolsFor, sessionRequest, type Session } from "./session";
 import { Students, studentsPath, studentRoute } from "./Students";
 import { StudentCreate, type CreatedStudent, type DraftState } from "./StudentCreate";
+import type { EditableStudent } from "./StudentEdit";
 import "./index.css";
 
 const dashboardPath = "/app/dashboard";
@@ -35,7 +36,7 @@ export default function App() {
   const activePath = useRef(path);
   const requestedPath = useRef(dashboardPath);
   const draft = useRef<DraftState>("empty");
-  const [receipt, setReceipt] = useState<{ student: CreatedStudent; scope: InstitutionScope }>();
+  const [receipt, setReceipt] = useState<{ student: CreatedStudent; scope: InstitutionScope; version?: number }>();
 
   function replacePath(path: string) {
     if (window.location.pathname !== path) window.history.replaceState(null, "", path);
@@ -238,12 +239,20 @@ export default function App() {
   const route = studentRoute(path);
   const canCreate = current?.role === "institution_admin" || current?.role === "admin_staff";
   const currentScope = scope.current;
-  const workspaceKey = current && `${userId.current}:${current.organisation.id}`;
+  const workspaceKey = scopeVersion.current;
 
   function onCreated(student: CreatedStudent, origin: InstitutionScope) {
     if (scope.current !== origin || origin.signal.aborted || !studentRoute(activePath.current)?.create) return;
     draft.current = "empty";
     setReceipt({ student, scope: origin });
+    replacePath(`${studentsPath}/${encodeURIComponent(student.id)}`);
+  }
+
+  function onSaved(student: EditableStudent, origin: InstitutionScope) {
+    const active = studentRoute(activePath.current);
+    if (scope.current !== origin || origin.signal.aborted || !active?.edit || active.id !== student.id) return;
+    draft.current = "empty";
+    setReceipt({ student, scope: origin, version: student.version });
     replacePath(`${studentsPath}/${encodeURIComponent(student.id)}`);
   }
 
@@ -307,7 +316,9 @@ export default function App() {
           <>
             {view.message && <p role="status">{view.message}</p>}
             {receipt && receipt.scope === currentScope && receipt.student.id === route?.id &&
-              <p role="status">Student ID {receipt.student.student_number} assigned.</p>}
+              <p role="status">{receipt.version === undefined
+                ? `Student ID ${receipt.student.student_number} assigned.`
+                : `Changes saved. Version ${receipt.version}.`}</p>}
             {current && route && currentScope ? (
               view.denied ? (
                 <>
@@ -327,7 +338,8 @@ export default function App() {
                 )
               ) : (
                 <Students key={workspaceKey} scope={currentScope} institution={current.organisation.name}
-                  studentId={route.id} canCreate={canCreate} heading={heading} follow={follow} />
+                  studentId={route.id} editing={route.edit} canCreate={canCreate} heading={heading} follow={follow}
+                  draft={draft} onSaved={onSaved} />
               )
             ) : (
               <>
