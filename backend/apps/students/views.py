@@ -143,6 +143,7 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
 
     @action(detail=True, methods=["get"])
     def history(self, request, pk=None):
+        self.require_writer()
         student = get_scoped_object(self.get_queryset(), pk=pk)
         events = student.audit_events.filter(organisation_id=student.organisation_id).select_related("actor")
         return Response(AuditEventSerializer(events, many=True).data)

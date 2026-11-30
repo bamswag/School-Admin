@@ -131,7 +131,7 @@ def test_nested_contact_lookup_uses_exact_parent(school_data):
 
 @pytest.mark.parametrize("role", [Membership.Role.INSTITUTION_ADMIN, Membership.Role.ADMIN_STAFF])
 def test_history_serializes_only_events_owned_by_selected_school(school_data, role):
-    brs, sra, _, own, _ = school_data
+    brs, sra, _, own, foreign = school_data
     client, writer = make_client(brs, role)
     event = AuditEvent.objects.create(
         actor=writer,
@@ -152,6 +152,38 @@ def test_history_serializes_only_events_owned_by_selected_school(school_data, ro
     assert response.status_code == 200
     assert [entry["id"] for entry in response.json()] == [str(event.pk)]
     assert set(response.json()[0]) == {"id", "occurred_at", "actor_email", "event_type", "changed_fields"}
+    foreign_response = client.get(f"{STUDENTS}{foreign.pk}/history/")
+    assert foreign_response.status_code == 404
+    assert foreign_response.json() == {"detail": "Not found."}
+
+    writer.memberships.update(active=False)
+    revoked = client.get(f"{STUDENTS}{own.pk}/history/")
+    assert revoked.status_code == 403
+    assert set(revoked.json()) == {"detail"}
+
+
+def test_read_only_history_denial_does_not_reveal_student_existence(brs_client, school_data):
+    school, _, _, own, foreign = school_data
+    _, writer = make_client(school)
+    event = AuditEvent.objects.create(
+        actor=writer, organisation=school, student_record=own, event_type="student.updated", changed_fields=["email"]
+    )
+
+    own_history = brs_client.get(f"{STUDENTS}{own.pk}/history/")
+    assert own_history.status_code == 403
+    assert set(own_history.json()) == {"detail"}
+    for student_id in (uuid4(), foreign.pk):
+        denied = brs_client.get(f"{STUDENTS}{student_id}/history/")
+        assert denied.status_code == 403
+        assert denied.json() == own_history.json()
+
+    detail = brs_client.get(f"{STUDENTS}{own.pk}/")
+    assert detail.status_code == 200 and detail.json()["id"] == str(own.pk)
+    audit_markers = (str(event.pk), writer.email, "audit_events", "actor_email", "occurred_at", "changed_fields")
+    for response in (detail, brs_client.get(STUDENTS), brs_client.get(STUDENTS, {"page": 1})):
+        assert response.status_code == 200
+        for audit_content in audit_markers:
+            assert audit_content.encode() not in response.content
 
 
 def test_switching_school_uses_its_role_and_search_scope(brs_client, school_data):
