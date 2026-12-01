@@ -3,6 +3,7 @@ import { ApiError, type InstitutionScope } from "./session";
 import { StudentEdit, type EditableStudent } from "./StudentEdit";
 import type { DraftState } from "./StudentCreate";
 import { EmergencyContacts, type Contact } from "./EmergencyContacts";
+import { StudentLifecycle } from "./StudentLifecycle";
 
 export const studentsPath = "/app/students";
 export const newStudentPath = studentsPath + "/new";
@@ -182,6 +183,8 @@ function StudentResults({ scope, follow, filter, changePage }: Pick<ScreenProps,
 function Detail({ scope, institution, heading, follow, studentId, canCreate, editing, draft, onSaved }:
   ScreenProps & EditingProps & { studentId: string }) {
   const validId = uuid.test(studentId);
+  const [lifecycleLocked, setLifecycleLocked] = useState(false);
+  const [notice, setNotice] = useState<string>();
   const { result, retry } = useStudentRequest<StudentDetail>(scope, validId ? studentsApi + studentId + "/" : null);
   const student = result?.data;
   const missing = !validId || (result?.error instanceof ApiError && result.error.status === 404);
@@ -208,7 +211,7 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
       <a className="back-link" href={studentsPath} onClick={(event) => follow(event, studentsPath)}>Back to students</a>
       <div className="students-title">
         <h1 ref={heading} tabIndex={-1}>{student ? studentName(student) : "Student record"}</h1>
-        {canEdit && <a href={detailPath + "/edit"} onClick={(event) => follow(event, detailPath + "/edit")}>Edit student</a>}
+        {canEdit && !lifecycleLocked && <a href={detailPath + "/edit"} onClick={(event) => follow(event, detailPath + "/edit")}>Edit student</a>}
       </div>
       <p>{institution}</p>
       {student && editing && !canEdit && !student.archived_at &&
@@ -221,6 +224,7 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
         </>
       )}
       {student?.archived_at && <p>Archived record</p>}
+      {student && notice && <p role="status">{notice}</p>}
       {fields && (
         <dl className="student-detail">
           {fields.filter(([, value]) => Boolean(value)).map(([label, value]) => (
@@ -228,8 +232,20 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
           ))}
         </dl>
       )}
-      {student && <EmergencyContacts scope={scope} studentId={student.id}
-        initialContacts={student.emergency_contacts ?? []} canManage={canCreate && !student.archived_at} draft={draft} />}
+      {student && canEdit && (student.status === "active" || student.status === "completed" || student.status === "withdrawn") &&
+        <StudentLifecycle scope={scope} studentId={student.id} status={student.status} version={student.version} draft={draft}
+          onLock={locked => {
+            if (locked) setNotice(undefined);
+            setLifecycleLocked(locked);
+          }} onReload={message => {
+            setNotice(message);
+            setLifecycleLocked(false);
+            retry();
+          }} />}
+      {student && <div inert={lifecycleLocked}>
+        <EmergencyContacts scope={scope} studentId={student.id}
+          initialContacts={student.emergency_contacts ?? []} canManage={canCreate && !student.archived_at} draft={draft} />
+      </div>}
     </>
   );
 }

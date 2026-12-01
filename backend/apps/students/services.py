@@ -25,13 +25,14 @@ def _lock_student(student):
     )
 
 
-def _audit(actor, student, event_type, changed_fields):
+def _audit(actor, student, event_type, changed_fields, *, reactivation_reason=None):
     AuditEvent.objects.create(
         actor=actor,
         organisation=student.organisation,
         student_record=student,
         event_type=event_type,
         changed_fields=sorted(changed_fields),
+        reactivation_reason=reactivation_reason,
     )
 
 
@@ -74,7 +75,7 @@ def create_student(actor, organisation, validated_data, contacts):
 
 
 @transaction.atomic
-def update_student(actor, student, expected_version, validated_data):
+def update_student(actor, student, expected_version, validated_data, *, reactivation_reason=None):
     student = _lock_student(student)
     if student.archived_at:
         raise StudentConflict("Archived student records are read-only.")
@@ -82,18 +83,31 @@ def update_student(actor, student, expected_version, validated_data):
         raise StudentConflict(STALE_VERSION)
 
     new_status = validated_data.get("status", student.status)
-    if new_status != student.status and student.status != StudentRecord.Status.ACTIVE:
+    reactivating = new_status == StudentRecord.Status.ACTIVE and student.status in {
+        StudentRecord.Status.COMPLETED,
+        StudentRecord.Status.WITHDRAWN,
+    }
+    if new_status != student.status and student.status != StudentRecord.Status.ACTIVE and not reactivating:
         raise ValidationError({"status": "Only active students can be completed or withdrawn."})
+    if reactivating and reactivation_reason is None:
+        raise ValidationError({"reactivation_reason": ValidationError("A reason is required.", code="required")})
+    if not reactivating and reactivation_reason is not None:
+        raise ValidationError({"reactivation_reason": "Only send a reason when reactivating a student."})
 
     changed_fields = []
     for field, value in validated_data.items():
         if getattr(student, field) != value:
             setattr(student, field, value)
             changed_fields.append(field)
+    if not changed_fields:
+        return student
     student.updated_by = actor
     student.version += 1
     student.save()
-    _audit(actor, student, "student.updated", changed_fields)
+    if reactivating:
+        _audit(actor, student, "student.reactivated", changed_fields, reactivation_reason=reactivation_reason)
+    else:
+        _audit(actor, student, "student.updated", changed_fields)
     return student
 
 

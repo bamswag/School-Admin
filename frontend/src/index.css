@@ -121,3 +121,14 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
 .contact-status:empty { margin: 0; }
 .contact-primary { display: flex; align-items: center; gap: 0.5rem; }
 .contact-primary input { width: 1.25rem; min-height: 1.25rem; margin: 0; accent-color: #234b3e; }
+
+.student-lifecycle { max-width: 38rem; margin-block: 1.5rem; }
+.student-lifecycle .create-actions { flex-wrap: wrap; }
+.student-lifecycle textarea {
+  min-height: 6rem;
+  max-width: 100%;
+  padding: 0.6rem;
+  border: 1px solid #899b90;
+  border-radius: 0.4rem;
+  font: inherit;
+}

@@ -119,6 +119,9 @@ class EmergencyContact(models.Model):
         return super().save(*args, **kwargs)
 
 
+REACTIVATION_REASON_MAX_LENGTH = 500
+
+
 class AuditEvent(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     occurred_at = models.DateTimeField(auto_now_add=True)
@@ -127,6 +130,7 @@ class AuditEvent(models.Model):
     student_record = models.ForeignKey(StudentRecord, on_delete=models.PROTECT, related_name="audit_events")
     event_type = models.CharField(max_length=80)
     changed_fields = models.JSONField(default=list)
+    reactivation_reason = models.CharField(max_length=REACTIVATION_REASON_MAX_LENGTH, blank=True, null=True)
 
     class Meta:
         ordering = ["-occurred_at", "-id"]

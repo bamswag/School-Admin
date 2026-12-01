@@ -53,6 +53,12 @@ def _model_error(error):
         "student_number": "A student number cannot be issued for this institution.",
         "emergency_contacts": "A student can have at most two emergency contacts.",
     }
+    if "reactivation_reason" in errors:
+        public_errors["reactivation_reason"] = (
+            "Enter a reason to reactivate this student."
+            if errors["reactivation_reason"][0].code == "required"
+            else "Only send a reason when reactivating a student."
+        )
     return {field: message for field, message in public_errors.items() if field in errors} or {
         "non_field_errors": "The student or contact data could not be saved. Check the submitted fields."
     }

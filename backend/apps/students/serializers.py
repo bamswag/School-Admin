@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from rest_framework import serializers
 from rest_framework.utils.html import is_html_input
 
-from .models import MAX_EMERGENCY_CONTACTS, AuditEvent, EmergencyContact, StudentRecord
+from .models import MAX_EMERGENCY_CONTACTS, REACTIVATION_REASON_MAX_LENGTH, AuditEvent, EmergencyContact, StudentRecord
 
 
 class RejectUnsupportedFields:
@@ -122,6 +122,9 @@ class StudentCreateSerializer(RejectUnsupportedFields, serializers.ModelSerializ
 
 class StudentUpdateSerializer(RejectUnsupportedFields, serializers.ModelSerializer):
     version = serializers.IntegerField(min_value=1, write_only=True)
+    reactivation_reason = serializers.CharField(
+        max_length=REACTIVATION_REASON_MAX_LENGTH, required=False, write_only=True
+    )
 
     class Meta:
         model = StudentRecord
@@ -142,7 +145,13 @@ class StudentUpdateSerializer(RejectUnsupportedFields, serializers.ModelSerializ
             "country",
             "status",
             "version",
+            "reactivation_reason",
         ]
+
+    def validate_reactivation_reason(self, value):
+        if not isinstance(self.initial_data["reactivation_reason"], str):
+            raise serializers.ValidationError("Enter a reactivation reason as text.")
+        return value
 
 
 class StudentArchiveSerializer(RejectUnsupportedFields, serializers.Serializer):

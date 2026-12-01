@@ -129,7 +129,10 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
         expected_version = serializer.validated_data.pop("version", None)
         if expected_version is None:
             raise exceptions.ValidationError({"version": "This field is required."})
-        student = update_student(request.user, student, expected_version, serializer.validated_data)
+        reason = serializer.validated_data.pop("reactivation_reason", None)
+        student = update_student(
+            request.user, student, expected_version, serializer.validated_data, reactivation_reason=reason
+        )
         return Response(StudentRecordSerializer(student).data)
 
     @action(detail=True, methods=["post"])
