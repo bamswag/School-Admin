@@ -4,6 +4,7 @@ import { StudentEdit, type EditableStudent } from "./StudentEdit";
 import type { DraftState } from "./StudentCreate";
 import { EmergencyContacts, type Contact } from "./EmergencyContacts";
 import { StudentLifecycle } from "./StudentLifecycle";
+import { StudentRestore } from "./StudentRestore";
 import { StudentHistory } from "./StudentHistory";
 import { useStudentRequest } from "./studentRequest";
 
@@ -66,11 +67,11 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
   history?: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState({ query: "", page: 1 });
+  const [filter, setFilter] = useState({ query: "", page: 1, includeArchived: false });
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setFilter({ query: search.trim(), page: 1 });
+    setFilter({ ...filter, query: search.trim(), page: 1 });
   }
 
   if (studentId && history) {
@@ -86,6 +87,11 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
         {props.canCreate && <a href={newStudentPath} onClick={(event) => props.follow(event, newStudentPath)}>New student</a>}
       </div>
       <p>{props.institution}</p>
+      {props.canCreate && <label className="contact-primary">
+        <input type="checkbox" checked={filter.includeArchived} onChange={event =>
+          setFilter({ ...filter, includeArchived: event.target.checked, page: 1 })} />
+        Include archived students
+      </label>}
       <form className="student-search" onSubmit={submitSearch} role="search" aria-label="Students">
         <label htmlFor="student-search">Search students</label>
         <div>
@@ -100,11 +106,12 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
 }
 
 function StudentResults({ scope, follow, filter, changePage }: Pick<ScreenProps, "scope" | "follow"> & {
-  filter: { query: string; page: number };
+  filter: { query: string; page: number; includeArchived: boolean };
   changePage: (page: number) => void;
 }) {
   const params = new URLSearchParams({ page: String(filter.page) });
   if (filter.query) params.set("q", filter.query);
+  if (filter.includeArchived) params.set("include_archived", "true");
   const { result, retry } = useStudentRequest<StudentPage>(scope, studentsApi + "?" + params);
   const data = result?.data;
   const pageMissing = filter.page > 1 && result?.error instanceof ApiError && result.error.status === 404;
@@ -217,6 +224,16 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
       )}
       {student && canEdit && (student.status === "active" || student.status === "completed" || student.status === "withdrawn") &&
         <StudentLifecycle scope={scope} studentId={student.id} status={student.status} version={student.version} draft={draft}
+          onLock={locked => {
+            if (locked) setNotice(undefined);
+            setLifecycleLocked(locked);
+          }} onReload={message => {
+            setNotice(message);
+            setLifecycleLocked(false);
+            retry();
+          }} />}
+      {student && student.archived_at && canCreate && Number.isInteger(student.version) &&
+        <StudentRestore scope={scope} studentId={student.id} version={student.version} draft={draft}
           onLock={locked => {
             if (locked) setNotice(undefined);
             setLifecycleLocked(locked);

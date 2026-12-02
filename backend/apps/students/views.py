@@ -23,6 +23,7 @@ from .serializers import (
     StudentCreateSerializer,
     StudentListSerializer,
     StudentRecordSerializer,
+    StudentRestoreArchiveSerializer,
     StudentUpdateSerializer,
 )
 from .services import (
@@ -31,6 +32,7 @@ from .services import (
     create_student,
     remove_contact,
     require_contact_writer,
+    restore_archived_student,
     restore_contact,
     update_contact,
     update_student,
@@ -151,6 +153,17 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
         serializer = StudentArchiveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         student = archive_student(request.user, student, serializer.validated_data["version"])
+        return Response(StudentRecordSerializer(student).data)
+
+    @action(detail=True, methods=["post"], url_path="restore-archive")
+    def restore_archive(self, request, pk=None):
+        self.require_writer()
+        student = get_scoped_object(self.get_queryset(), pk=pk)
+        serializer = StudentRestoreArchiveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        student = restore_archived_student(
+            request.user, student, serializer.validated_data["version"], serializer.validated_data["status"]
+        )
         return Response(StudentRecordSerializer(student).data)
 
     @action(detail=True, methods=["get"])

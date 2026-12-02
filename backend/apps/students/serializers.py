@@ -158,6 +158,10 @@ class StudentArchiveSerializer(RejectUnsupportedFields, serializers.Serializer):
     version = serializers.IntegerField(min_value=1)
 
 
+class StudentRestoreArchiveSerializer(StudentArchiveSerializer):
+    status = serializers.ChoiceField(choices=StudentRecord.Status.choices)
+
+
 class AuditEventSerializer(serializers.ModelSerializer):
     actor_email = serializers.EmailField(source="actor.email", read_only=True)
 

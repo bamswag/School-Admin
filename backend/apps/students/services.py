@@ -141,6 +141,27 @@ def archive_student(actor, student, expected_version):
     return student
 
 
+@transaction.atomic
+def restore_archived_student(actor, student, expected_version, status):
+    student = _lock_student(student)
+    if student.version != expected_version:
+        raise StudentConflict(STALE_VERSION)
+    if student.archived_at is None:
+        raise StudentConflict("Student record is not archived.")
+    before = snapshot(student, ["archived_at", "status"])
+    changed_fields = ["archived_at"]
+    if student.status != status:
+        changed_fields.append("status")
+    student.archived_at = None
+    student.archived_by = None
+    student.status = status
+    student.updated_by = actor
+    student.version += 1
+    student.save()
+    _audit(actor, student, "student.archive_restored", changed_fields, before=before)
+    return student
+
+
 def require_contact_writer(student):
     if student.archived_at:
         raise StudentConflict("Archived student records are read-only.")

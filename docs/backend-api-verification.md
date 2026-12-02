@@ -26,11 +26,14 @@ Routes are under `/api/v1/students/`. Require authentication and an active insti
 | `POST` | `/` | Creates a student with a server-issued `student_number`. See [student creation](#student-creation-0026). |
 | `GET`, `PATCH` | `/{student_id}/` | Reads or edits a selected-school record. `PATCH` requires the current `version`. |
 | `POST` | `/{student_id}/archive/` | Requires the current `version` and preserves lifecycle status. |
+| `POST` | `/{student_id}/restore-archive/` | Restores an archived record with current `version` and an explicit `status` of `active`, `completed`, or `withdrawn`. Requires an own-school writer. |
 | `GET` | `/{student_id}/history/` | At 2.8, this returned audit metadata to active same-school memberships, including read-only. The [protected history contract](#protected-student-history-0029a3) restricts both modes to own-school writers and offers paginated before/after values. |
 | `GET`, `POST` | `/{student_id}/emergency-contacts/` | Lists or adds contacts under the selected student. `HEAD` is read-only. |
 | `PATCH` | `/{student_id}/emergency-contacts/{contact_id}/` | Edits a contact only under its exact parent. Archived records reject contact writes. |
 
 Invalid writes return `400` with safe validation errors. Role or membership denials return `403` for authenticated callers. Missing, malformed and out-of-scope record IDs use generic `404` responses. Stale writes return `409` with refresh guidance. Database errors use safe responses without SQL or internal diagnostics.
+
+Archive restoration returns the existing student detail shape and retains the student ID, contacts and history. It clears the archive fields, increments the version and atomically records a protected `student.archive_restored` event. A current-version request for a non-archived student returns `409`. A retry with a stale version returns `409` and requires a refresh. The separate reasoned-reactivation rule for non-archived students remains in effect.
 
 **Historical baseline at `51d34a3`:** whole-profile PATCH used the loaded version, while contact PATCH had no per-contact version precondition. Reactivation and no-op handling changed in 002.9A.2; protected history followed in 002.9A.3. Full school detail and the legacy list include central `person_id`. Contact conflict safeguards, identifier minimisation, guarded platform operations, student recovery, and public correction links remain planned work.
 
