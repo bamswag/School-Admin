@@ -1,6 +1,6 @@
 # Backend API inventory and verification
 
-This record covers the institution API checkpoint `a822b7c` (002.2D), the demo authentication checkpoint `c78c81a` (002.3), and the 002.5 pagination contract. See the [master plan roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for current task, GitHub, and release status.
+This record covers the institution API checkpoint `a822b7c` (002.2D), the demo authentication checkpoint `c78c81a` (002.3), and student listing checkpoint `6e112e8` (002.5). See the [master plan roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for current task, GitHub, and release status.
 
 ## Demo session API
 
@@ -32,17 +32,25 @@ Routes are under `/api/v1/students/`. Require authentication and an active insti
 
 Invalid writes return `400` with safe validation errors. Role or membership denials return `403` for authenticated callers. Missing, malformed and out-of-scope record IDs use generic `404` responses. Stale writes return `409` with refresh guidance. Database errors use safe responses without SQL or internal diagnostics.
 
+**Historical baseline at `51d34a3`:** whole-profile PATCH used the loaded version, while contact PATCH had no per-contact version precondition. Reactivation and no-op handling changed in 002.9A.2; protected history followed in 002.9A.3. Full school detail and the legacy list include central `person_id`. Contact conflict safeguards, identifier minimisation, guarded platform operations, student recovery, and public correction links remain planned work.
+
 ### Student listing pagination (002.5)
 
 `GET /api/v1/students/?page=1` returns `{count, next, previous, results}`. Navigation links are URLs or `null`. `count` is the total matching the selected institution and the requested filters, before slicing the page. Ordering is by `legal_last_name`, `legal_first_name`, then `id`. Each paginated row includes only `id`, `student_number`, `legal_first_name`, `legal_middle_names`, `legal_last_name`, and `status`.
 
 Either pagination parameter opts in. `page` defaults to 1 and `page_size` defaults to 25, capped at 50. Both accept positive decimal integers. Invalid or blank values return a field-keyed `400`; pages past the last return `404`. An empty first page returns `200` with `count: 0` and an empty `results` array. Supply the selected institution header on each request. Omitting both pagination parameters preserves the legacy full-record array, and the detail endpoint retains its existing response and access rules.
 
+This is the implemented compatibility contract. The approved final contract is always paginated with only 25 or 50 selectable, default 25. The cutover requires consumer inventory and compatibility verification first.
+
 ## Local test evidence
 
-### 002.5 backend pagination over `a69fe7a`
+### 002.5 student listing checkpoint `6e112e8`
 
-The 14 focused pagination cases passed on SQLite. The full backend suite passed 95 tests on SQLite (one PostgreSQL-only lock test skipped) and all 96 tests against a fresh disposable PostgreSQL 17 test database. Coverage includes the 25/50 page sizes, stable ordering and navigation links, tenant-filtered counts, existing filters and archive exclusion, minimal row fields, membership switching and revocation, and compatibility with the legacy list and detail endpoints. Ruff, Django checks, migration drift and Git diff checks passed. GitHub CI and the combined frontend/security review are tracked by the task lead.
+Backend & API reported 14 focused pagination tests and 95 full backend tests passing on SQLite, with one PostgreSQL-only lock test skipped. All 96 backend tests passed on disposable PostgreSQL 17. Coverage includes the 25/50 page sizes, stable ordering and navigation links, tenant-filtered counts, existing filters and archive exclusion, minimal row fields, membership switching and revocation, and compatibility with the legacy list and detail endpoints. Ruff, Django checks, migration drift and Git diff checks passed.
+
+CI & Release Verification reran the SQLite suite, Ruff, Django checks, migration drift, and the frontend tests, typecheck and build. All 23 frontend tests passed. The independent security review confirmed the fix that clears the previous student detail route after session expiry. The [2.5 roadmap entry](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) records browser evidence and remaining checks.
+
+Separately, both [GitHub Actions jobs](https://github.com/bamswag/School-Admin/actions/runs/46214502276) passed at `efb6942`. The backend log records 96 PostgreSQL tests; Django checks, migration drift and Ruff passed. Frontend tests, typecheck and build passed in CI. Browser, accessibility and production checks are separate.
 
 ### 002.3 authentication checkpoint `c78c81a`
 

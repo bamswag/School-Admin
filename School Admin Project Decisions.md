@@ -2,8 +2,8 @@
 ## Authoritative Discovery Answers and Architecture Decisions — Sections 1–6, A–O, and final clarifications
 
 **Document ID:** HSRMS-DISCOVERY-002  
-**Version:** 2.1\
-**Updated:** 28 November 2026\
+**Version:** 2.3\
+**Updated:** 30 November 2026\
 **Status:** Product-owner decisions recorded; stakeholder/legal confirmation still pending  
 **Companion document:** `School Admin Project Master Plan.md`  
 **Implementation instruction:** **Task 003 is ON HOLD. Do not implement it merely because these documents have been updated.**
@@ -46,7 +46,7 @@
 5. **Editing:** Institution admins and authorised administrative staff can edit; read-only staff cannot.
 6. **Deletion — SUPERSEDED ORIGINAL ANSWER:** The initial instruction restricted deletion to administrators. **Newest confirmed rule:** Institution administrators **and administrative staff** may delete their institution's student records without approval. Deletion has a **48-hour restoration window** with original data/ID intact; after it closes, permanent erasure follows retention/legal-hold obligations.
 7. **History:** Record who changed information, when, and old/new values; restrict audit access.
-8. **Cross-school attendance:** New independent institution record; only the BHA may verify central identity links across schools. Never disclose other-school records to an institution.
+8. **Cross-school attendance:** New independent institution record. The original manual authority was BHA; AD-03 adds a separately gated automatic linkage path. Never disclose other-school records to an institution.
 9. **Staff invitation:** Institution administrator invites and manages school staff; invitation required before sign-in.
 10. **BHA:** Approved cross-school search, authorised consolidated views, CSV/XLSX exports and institution-history view where independently verified and approved.
 
@@ -162,7 +162,7 @@
 1. Read-only staff can see all student fields, including home address and emergency contacts, **unless authorised institution staff hide specified fields or entire records**. Restrictions are optional, not mandatory on every student.
 2. Institution admins and administrative staff may export authorised own-school records as CSV/XLSX.
 3. Moving between schools creates a *new* institution-owned record; never transfer ownership of the old record.
-4. **In-app notifications only**, not email notifications for these workflows.
+4. **In-app notifications for routine workflows.** R3-05 establishes the discrete transactional public correction email exception.
 5. Cache school settings/non-sensitive metadata only; fetch student records fresh.
 6. Log edits, sensitive record views and exports.
 
@@ -170,7 +170,7 @@
 
 1. Institution admins and administrative staff may hide individual sensitive fields **and** whole records from read-only staff.
 2. Hidden entire records must not appear to restricted read-only staff in lists, searches, counts or exports. Hidden fields must not leak in detail/API/export responses.
-3. Student list pagination **25 default, maximum 50** per page.
+3. Student list pagination originally specified **25 default, maximum 50**. AD-02 confirms mandatory pagination and a choice of 25 or 50 after migration.
 4. Edit one record at a time; separately supported bulk **import** (not bulk updates).
 5. Large exports run as asynchronous jobs, with in-app completion notifications.
 6. Separate rate limits for school staff, anonymous registration forms and BHA/API principals.
@@ -240,7 +240,7 @@
 
 ## Final owner clarifications after Section O (CONFIRMED)
 
-1. **Identity matching:** Compare identifying details to generate possible links; **all authorised BHA staff** manually confirm before cross-school linking, with documented rationale/evidence (exact evidence standards still stakeholder TBD).
+1. **Identity matching — historical, partly superseded by AD-03:** Compare identifying details to generate possible links; the original decision required **all links** to be manually confirmed by authorised BHA staff. Manual confirmation, correction and unlinking remain available. AD-03 replaces the unconditional manual-only rule.
 2. **Competing identity decisions:** Maintain history, allow corrections/unlinks, reject conflicting concurrent decisions rather than silently overriding one.
 3. **Student public forms:** Secure institution-specific public registration links, no student accounts.
 4. **Delete without separate approval:** Institution administrators and administrative staff can delete student records. Deletion is immediately hidden from ordinary/ BHA visibility and recoverable by authorised staff for **48 hours**, with all fields and the original student ID intact. After this grace period, the record is no longer recoverable through the ordinary interface; permanent purge is subject to lawful retention, holds, audit/backup handling. **Do not claim immediate irreversible deletion at 48 hours.**
@@ -268,12 +268,12 @@ The owner established six existing project chats and assigned their responsibili
 
 The owner fixed the Task 002 order: **2.0** Git & project safety → **2.1** database migrations → **2.2** backend stabilisation → **2.3** authentication → **2.4** frontend foundation → **2.5** student listing → **2.6** student creation → **2.7** student editing → **2.8** emergency contacts → **2.9** status, archive & history → **2.10** final verification. The [master plan, §24.3](<School Admin Project Master Plan.md#243-task-002-completion-roadmap>) holds step objectives, single lead assignments, support deliverables, gates and current evidence. Track implementation, test verification and GitHub push status separately. Keep the earlier subtask identifiers and evidence.
 
-**Owner decisions still needed before changing the affected behaviour:**
+**Historical questions now resolved:**
 
-- **2.8 contact removal:** The new objective includes removal, whereas the earlier Task 002 brief excluded contact deletion. Confirm recoverable removal, permanent deletion subject to retention, or retention of the previous exclusion. The existing two-contact requirement is confirmed. The 48-hour rule applies to student records and does not establish a contact recovery window.
-- **2.9 history scope:** Section B reserves full edit history to institution administrators and administrative staff. The earlier Task 002 brief allowed read-only staff to see history, and the existing endpoint exposes changed-field names. Confirm whether read-only staff should receive a separate metadata-only view or no history, and whether full old/new values are in scope for 2.9. The full-history restriction remains in force.
+- **2.8 contact removal:** The earlier brief excluded removal. The owner separately approved [48-hour contact recovery](docs/decision-log.md#emergency-contact-removal-0028), subject to a free active slot and the one-active-primary rule. Permanent erasure remains subject to approved retention.
+- **2.9 history scope:** The earlier brief allowed read-only metadata and implemented changed-field names only. AD-01 and AD-10 resolve both questions. Read-only staff receive no edit history, and protected before/after history is scheduled in the 2.9A workstream.
 
-The 2.5 pagination objective schedules the already-confirmed 25/50 requirement from Section H. The existing unpaginated API remains the baseline until the 2.5 compatibility approach is implemented and verified. The 2.6 objective schedules the already-confirmed system-generated school IDs from Sections A/C and preserves existing IDs.
+The 2.5 pagination objective implements the already-confirmed 25/50 requirement from Section H. The verified compatibility approach uses opt-in pagination and preserves the unpaginated response for existing callers. See the [API contract](docs/backend-api-verification.md#student-listing-pagination-0025). The 2.6 objective schedules the already-confirmed system-generated school IDs from Sections A/C and preserves existing IDs.
 
 The roadmap supersedes the earlier blanket Task 002 completion report as a planning baseline. It does not authorise code changes or alter the confirmed safety rules. Task 003 remains on hold.
 
@@ -283,6 +283,69 @@ The roadmap supersedes the earlier blanket Task 002 completion report as a plann
 - **002.2D — Final Backend Regression Testing & Verification.** The owner added a final verification gate for 002.1–002.2C covering the full backend suite, PostgreSQL, isolation, API regressions, database integrity, code and dependency checks, documentation, and a local Git checkpoint. The scope was verification and closeout of existing backend functionality.
 
 The [master plan roadmap](School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) records the resulting checkpoints and their status.
+
+## Architecture decisions — 30 November 2026
+
+Source and authority: explicit product-owner instructions in the comprehensive architecture update. The numbered decisions below govern current product intent. The [master plan](School%20Admin%20Project%20Master%20Plan.md) tracks implementation and evidence. Technical proposals and live approvals retain their separate status.
+
+The consolidation received on 30 November 2026 reaffirms Round 1 (the existing AD IDs) and confirms Rounds 2 and 3 below. Round 3 controls where wording differs. Historical answers remain evidence of earlier requirements. Follow the supersession matrix for current policy.
+
+### Round 1 — reaffirmed architecture decisions
+
+| ID | Confirmed outcome | Supersession and remaining conditions |
+|---|---|---|
+| **R1-01 / AD-01 Edit-history access** | Only own-school institution administrators and administrative staff may access student edit history. Deny read-only staff metadata, actors, timestamps, field names and values. Enforce in backend endpoints, serializers, nested data and indirect channels including exports, searches and counts. | Replaces the early read-only metadata allowance. BHA and platform-admin privileges require separately approved policy and safeguards. |
+| **R1-02 / AD-02 Mandatory pagination** | Student listings always paginate in the final contract, 25 by default with only 25 or 50 selectable. Filter and scope before totals or slicing. | Replaces the early 25/default-max-50-only rule and the permanent use of the 002.5 opt-in array. Inventory consumers, migrate and verify compatibility before enforcing the new default and removing the legacy path. |
+| **R1-03 / AD-03 Cross-school matching** | Discover candidates automatically. Link automatically only with exceptionally strong independently verified evidence under an approved policy. Abstain on incomplete, ambiguous or conflicting matches. All appropriately authorised BHA staff retain review, confirm, correct and unlink rights. | Supersedes unconditional manual confirmation. Weak shared identifiers or a model score alone are insufficient. Approved authoritative sources, proof and abstention policy, error analysis, synthetic validation, audit/disputes and legal/stakeholder clearance precede live activation. Never merge or overwrite school records or disclose cross-school evidence to ordinary staff. |
+| **R1-04 / AD-04 Matching data** | Authorise matching-engine processing, evidence inspection by BHA staff, and BHA search/view/export separately. Additional identifiers may be processed only under an explicit matching policy. | Matching permission confers no other privilege. Minimise fields, restrict sources/candidates, audit access, enforce revocation and retention. Specific sources, grants and lawful basis remain externally gated. |
+| **R1-05 / AD-05 Independent editing** | Student and contact writes normally succeed independently across distinct data. Prevent conflicting changes to the same information, guide recovery and audit the winning changes. | Supersedes any assumed shared version for all contact changes. Choose and document conflict granularity and API/UX after inspecting the current student version and contact model. Prove independence and overlap rejection on PostgreSQL with role, archive and school restrictions. |
+| **R1-06 / AD-06 Archive restoration** | 002.9B follows 002.9A. Own-school institution administrators and administrative staff restore an archived record with explicit Active/Completed/Withdrawn choice, original ID, audited change and concurrency protection. | Replaces the unscheduled restoration gap. Archive remains separate from deletion. |
+| **R1-07 / AD-07 Recoverable student deletion** | 002.9C follows 002.9B and precedes final Task 002 verification. School administrators and administrative staff can delete without separate approval. Hide immediately from ordinary school and BHA access. Recover the whole record and its relationships with the same ID within 48 hours. Audit both operations and prevent reissue. | Schedules the existing policy. Deny read-only and expired recovery; permanent erasure follows approved retention, holds and backup/audit obligations. The separate contact recovery policy is unchanged. |
+| **R1-08 / AD-08 Maintenance windows** | Short scheduled maintenance is acceptable for incompatible upgrades. Notify, drain and fence writes, protect unsaved work, verify backups, retire incompatible versions, verify after migration and rehearse rollback/recovery. | Replaces any implied uninterrupted-upgrade requirement. Compatible releases still minimise downtime. |
+| **R1-09 / AD-09 BHA export monitoring** | Keep single-export approval at **150 or more eligible student records**. Monitor rolling 24-hour cumulative export activity per BHA user or authorised API principal, assess overlaps and repeat requests/downloads, log events and alert BHA admins to suspicious patterns. | Adds monitoring, alerts and suitable rate limits. No cumulative 150-record approval gate. Detection rules and alert thresholds remain later governance design. |
+| **R1-10 / AD-10 Protected audit** | Record meaningful student/contact changes with actor, school, record, time, operation, changed fields, prior/new values and relevant outcome/version. Protect evidence with controlled read access, tamper resistance or evidence, encryption, access logging, retention and legal holds. Valid current-version no-op student writes leave the version unchanged and emit no change event. | Supersedes changed-field-only as the target and existing no-op update behaviour. Preserve historical metadata without inventing values. Security/access events are separate. Manual reapplication is a fresh validated, audited edit. Never log credentials. |
+
+### Round 2 — confirmed refinements
+
+| ID | Owner decision and boundary |
+|---|---|
+| **R2-01** | A universal trusted identifier is optional. Closely matching information may contribute evidence. R3-01 requires independently validated exceptional evidence for automatic verification. No approved numerical threshold. |
+| **R2-02** | A conflicting automatic result goes to human review. Preserve the BHA human decision, rationale and history. Never automatically reverse, relink or overwrite it. |
+| **R2-03** | The platform administrator may directly read, edit and recoverably delete across the four schools through a distinct privileged path with mandatory MFA, authorisation, audit and lawful holds. School approval and break-glass-only access are not requirements. No authority to impersonate, erase audit or bypass BHA disclosure. Live approval remains open. |
+| **R2-04** | Authorised institution staff can reactivate Completed or Withdrawn students to Active with a required reason and audit. Preserve other approved transitions. |
+| **R2-05** | An in-window student deletion restore reinstates the complete record, original ID, appropriate relationships, exact prior status and prior archived state. Archive restoration is a separate status-choice workflow. |
+| **R2-06** | A pending public submission may be corrected with a protected, unpredictable, expiring, revocable link delivered to the applicant. Reject replay, out-of-scope use and corrections after approval; changes go to staff review. Duration remains a design parameter. |
+| **R2-07** | An unchanged contact edit creates no change event and does not increment a future version. Separate security/access events and preserve validation/concurrency protections. |
+| **R2-08** | Measure total exported rows, distinct records, repeated downloads and failed attempts by human/API principal and timestamp in rolling 24-hour windows. Track overlaps and alert BHA administrators; keep single-export approval unchanged. |
+| **R2-09** | Platform-owner access events go only to restricted internal security logs, absent from ordinary school-facing history. Preserve permitted institution staff/BHA histories and compulsory compliance, regulatory, contractual or data-subject access. Live acceptability is a governance dependency. |
+| **R2-10** | A dedicated table/card switcher follows 002.10 and precedes the School Workflow Gate. Both views share server scope, pagination, search and filters. |
+
+### Round 3 — controlling policy
+
+| ID | Owner decision and boundary |
+|---|---|
+| **R3-01** | Automatically verify/link only exceptionally strong, independently validated evidence. Multiple correlated attributes and model scores alone yield suggestions. Distinguish unmatched, possible, candidate group if useful, auto-verified, human-confirmed, rejected/disputed and corrected/unlinked. Keep live auto-link disabled until evidence, risk, stakeholder and legal gates are met; a universal ID is not required. |
+| **R3-02** | Audit every auto-link and expose authorised oversight in a BHA review dashboard. Queue conflicts, unusual matches and weak evidence. Preserve versioned history and dominant human decisions; support authorised correction/unlink without altering school records. |
+| **R3-03** | Platform deletion uses the same 48-hour recoverable student lifecycle: MFA, explicit confirmation, detailed tamper-evident audit, immediate ordinary school/BHA hiding, original-ID/state restoration and legal-hold/retention enforcement. |
+| **R3-04** | Internal-only platform access logging is confirmed. No school-facing platform access dashboard. Restricted compliance access and compulsory disclosure remain possible; legal/contractual acceptance is a live gate. |
+| **R3-05** | Public registration requires email to deliver a secure expiring correction link. No account. Include age-aware notices and email verification safeguards. Staff-created/import email remains institution-configurable. Transactional correction email is an exception to routine in-app-only notifications. |
+| **R3-06** | Use whole-profile optimistic versioning. Any stale profile edit, even to different profile fields, requires review and explicit retry; no auto-merge. Contacts remain independent of unrelated profile edits and reject genuine same-contact conflicts. |
+
+### Supersession matrix
+
+| Conflict / historical wording | Active rule | Affected documents / delivery |
+|---|---|---|
+| A. Manual BHA confirmation for every link | R1-03, R2-02 and R3-01/02 permit gated auto-link and preserve human priority. | Master §9.5, Gate 2 and matching/oversight slices. |
+| B. Close personal matches without universal ID might be treated as verified | R2-01 and R3-01 require independent validation; otherwise suggestion. | Master §§9.5, 27 and 28; proof/abstention tests. |
+| C. Platform read only; edit/delete undefined | R2-03 and R3-03 confirm direct edit and guarded recoverable deletion alongside read. | Master §§8, 9.4 and 24.3; 9C privileged path with Gate 3 safeguards. |
+| D. General school-visible access history | R2-09 and R3-04 exclude operator access from school views while preserving legally required disclosure. | Master §§8, 9.8 and Gate 3; separate internal logs. |
+| E. Institution-optional email and in-app-only notifications | R2-06 and R3-05 require email and enable scoped transactional correction mail for public registration only. | Master §9.1, Gate 1 and intake roadmap. |
+| F. Completed/Withdrawn cannot reactivate in current code | R2-04 adds versioned, reasoned and audited reactivation for school writers. | Master §9.4 and 9A.2. |
+| G. Read-only metadata allowance | R1-01 denies all edit history to readers. | Master §8 and 9A.1; API inventory records baseline gap. |
+| H. Field names only and spurious no-op events | R1-10 and R2-07 require protected changes and no-op suppression for students and contacts. | Master §§9.3, 9.8 and 24.3; no-op and tamper evidence. |
+| I. Archive restore and deletion recovery treated alike | R1-06/07, R2-05 and R3-03 require explicit archive status choice and exact prior state on deletion recovery. | Master §9.4 and 9B/9C; archived-then-deleted test. |
+| J. Same-field conflict wording could imply automatic profile merging | R1-05 and R3-06 distinguish whole-profile versions from independent contact writes. | Master §9.3 and 2.10-C; PostgreSQL contention evidence. |
+| K. Unlimited legacy list and table/card grouped with general UI work | R1-02 requires 25/50 after cutover; R2-10 adds a post-2.10 pre-Gate-1 switcher. | Master §§24.3, 27 and 28. |
 
 ## Fixed boundaries (unchanged)
 
@@ -307,7 +370,8 @@ The [master plan roadmap](School%20Admin%20Project%20Master%20Plan.md#243-task-0
 | Evidence criteria, training, dispute escalation and official procedures for BHA identity confirmation | BHA + schools | Manual authorised BHA review, no automatic merge |
 | UK-region production vendor, uptime commitments, backup/recovery guarantees, DPA/subprocessors, commercial contract and pilot choice | Product owner + prospective customers | One fictional-data dev environment, aspirational operations targets |
 | Exact technical implementation state and test evidence of Tasks 001/002 | Repository audit by developer/Codex | Do not claim code changes are already present or absent without inspection |
-| Whether platform-admin full access includes routine record **modification** or only unrestricted **view/read** | Product owner / later access design | Direct read/view is confirmed; don't silently infer unrestricted destructive operations |
+| Legal and contractual acceptance of privileged cross-school read/edit/recoverable deletion and internal-only access logs, and who independently reviews them | Schools / legal, privacy and security | Product powers are confirmed in R2-03 and R3-03/04. Require scoped MFA, protected audit, lawful preservation and external clearance before live use. |
+| Public correction link expiry, delivery failure/reissue and email verification design | Engineering and privacy/security; schools for workflow validation | Email is required for public registration only. Propose a tested expiry and safe reissue/revocation policy without setting unapproved durations. |
 
 ## Engineering notes, not new owner decisions
 

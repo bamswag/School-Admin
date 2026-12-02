@@ -8,7 +8,8 @@ Synthetic-data, non-production prototype for the four prospective education tena
 - Tenant-scoped student list, search, detail, create, edit, archive, history, and emergency-contact add/edit API. The backend enforces institution roles, validates writes, and rejects stale edits.
 - Demo session login and logout, CSRF protection, active membership checks, and a 60-minute idle timeout.
 - Idempotent synthetic seed command for BRS, SRA, NHC, The National Stud, BHA, demo role accounts, and one fictional student per school.
-- React demo sign-in, protected dashboard shell, institution switching, and sign-out.
+- React demo sign-in, protected dashboard, institution switching, and sign-out.
+- Searchable student table and details, staff creation with permanent school IDs, versioned edit forms, and 48-hour emergency-contact recovery. The table uses opt-in server pagination with a default of 25 and cap of 50 in the current API.
 - Local PostgreSQL Compose service and CI checks.
 
 ## Project roadmap and chats
@@ -48,6 +49,7 @@ Run the backend:
 ```
 
 Student routes require a valid session plus an `X-Organisation-Code` header matching an active institution membership. See the [backend API inventory](docs/backend-api-verification.md#institution-api) for routes, roles, and write errors.
+The frontend uses the [paginated listing contract](docs/backend-api-verification.md#student-listing-pagination-0025). API callers that omit both `page` and `page_size` still receive the legacy list.
 
 The demo session API uses server-side sessions with a 60-minute idle timeout.
 
@@ -73,6 +75,10 @@ Django at `127.0.0.1:8000` so session and CSRF cookies stay same-origin.
 `/login` is the demo sign-in page and `/app/dashboard` is the protected
 institution shell. Choose an active institution from the switcher. Reloading
 restores the server session and selects the first authorised institution.
+Open **Students** to search and page through records for the selected school.
+The list is at `/app/students` and read-only details are at `/app/students/:id`.
+Authorised staff can create, edit and manage emergency contacts from the Students area.
+The status, student archive/deletion recovery and protected-history milestones are tracked in the roadmap.
 Use only the synthetic accounts from `seed_demo` and the password you set locally.
 
 ## Checks
