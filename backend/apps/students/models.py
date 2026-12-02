@@ -131,9 +131,23 @@ class AuditEvent(models.Model):
     event_type = models.CharField(max_length=80)
     changed_fields = models.JSONField(default=list)
     reactivation_reason = models.CharField(max_length=REACTIVATION_REASON_MAX_LENGTH, blank=True, null=True)
+    payload_version = models.PositiveSmallIntegerField(null=True)
+    payload_key_id = models.CharField(max_length=64, null=True)
+    payload_ciphertext = models.BinaryField(null=True)
 
     class Meta:
         ordering = ["-occurred_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(payload_version__isnull=True, payload_key_id__isnull=True, payload_ciphertext__isnull=True)
+                    | models.Q(
+                        payload_version__isnull=False, payload_key_id__isnull=False, payload_ciphertext__isnull=False
+                    )
+                ),
+                name="student_audit_complete_payload",
+            )
+        ]
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
@@ -142,3 +156,12 @@ class AuditEvent(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Audit events are append-only.")
+
+
+class AuditHistoryRead(models.Model):
+    occurred_at = models.DateTimeField(auto_now_add=True)
+    actor = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    organisation = models.ForeignKey(Organisation, on_delete=models.PROTECT, related_name="+")
+    student_record = models.ForeignKey(StudentRecord, on_delete=models.PROTECT, related_name="+")
+    include_values = models.BooleanField()
+    page = models.PositiveIntegerField(null=True)

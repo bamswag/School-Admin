@@ -6,6 +6,7 @@ from django.db import DatabaseError, IntegrityError
 from django.http import Http404
 from rest_framework import exceptions, status
 
+from .audit import AuditUnavailable
 from .models import EmergencyContact, StudentRecord
 from .services import StudentConflict
 
@@ -28,6 +29,11 @@ SQLITE_UNIQUE_ERRORS = {
 class Conflict(exceptions.APIException):
     status_code = status.HTTP_409_CONFLICT
     default_code = "conflict"
+
+
+class HistoryUnavailable(exceptions.APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "Student history is temporarily unavailable."
 
 
 def _model_error(error):
@@ -77,6 +83,8 @@ def public_student_error(error):
     # The atomic service has already rolled back before the view handles an error.
     if isinstance(error, StudentConflict):
         return Conflict(str(error))
+    if isinstance(error, AuditUnavailable):
+        return HistoryUnavailable("The student request could not be completed. Try again.")
     if isinstance(error, ModelValidationError):
         return exceptions.ValidationError(_model_error(error))
     if isinstance(error, Http404):

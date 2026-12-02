@@ -134,8 +134,8 @@ def test_student_write_rolls_back_after_late_database_failure(school_data, monke
     person_count = Person.objects.count()
     audit = services._audit
 
-    def fail_after_audit(*args):
-        audit(*args)
+    def fail_after_audit(*args, **kwargs):
+        audit(*args, **kwargs)
         raise DatabaseError("internal-only diagnostic")
 
     def save():
@@ -177,8 +177,8 @@ def test_postgresql_concurrent_student_updates_preserve_first_write(school_data,
     audit = services._audit
     lock_student = services._lock_student
 
-    def hold_first_write(actor, *args):
-        audit(actor, *args)
+    def hold_first_write(actor, *args, **kwargs):
+        audit(actor, *args, **kwargs)
         if actor.pk == staff_a.pk:
             first_pid.put(connection.connection.info.backend_pid)
             first_saved.set()

@@ -26,7 +26,7 @@ Routes are under `/api/v1/students/`. Require authentication and an active insti
 | `POST` | `/` | Creates a student with a server-issued `student_number`. See [student creation](#student-creation-0026). |
 | `GET`, `PATCH` | `/{student_id}/` | Reads or edits a selected-school record. `PATCH` requires the current `version`. |
 | `POST` | `/{student_id}/archive/` | Requires the current `version` and preserves lifecycle status. |
-| `GET` | `/{student_id}/history/` | Returns current audit metadata, including actor email and changed-field names. The read-only metadata policy and full old/new history remain open for 2.9. |
+| `GET` | `/{student_id}/history/` | At 2.8, this returned audit metadata to active same-school memberships, including read-only. The [protected history contract](#protected-student-history-0029a3) restricts both modes to own-school writers and offers paginated before/after values. |
 | `GET`, `POST` | `/{student_id}/emergency-contacts/` | Lists or adds contacts under the selected student. `HEAD` is read-only. |
 | `PATCH` | `/{student_id}/emergency-contacts/{contact_id}/` | Edits a contact only under its exact parent. Archived records reject contact writes. |
 
@@ -158,3 +158,60 @@ read-only and archived views, and school switching with a draft. Keyboard
 checks passed, and axe reported no violations on the tested contact form,
 validation and recovery states at 360px. Manual screen reader tests, other
 browsers, and GitHub CI remain unverified.
+
+## Protected student history (002.9A.3)
+
+`GET /api/v1/students/{id}/history/` retains its metadata array. Add
+`include_values=true` and optional `page` for a `{count, next, previous, results}`
+envelope with 25 events per page, newest first. An active institution admin or
+administrative staff membership in the selected school is required in both modes.
+Each successful read commits a separate receipt before returning the response.
+History responses use private, no-store caching directives.
+
+Rich events include `values_available`, `subject`, `student_version` and
+`changes`. Legacy events retain their metadata and use `false` and `null`
+for these fields. New events include an explicit student or contact subject,
+the effective student version, and field-keyed `before` and `after` values.
+An empty string means a saved blank value. `null` represents an absent value,
+including the before state on creation. Nested contacts produce their own
+creation events. Reactivation reasons retain their existing storage semantics
+and stay outside both history projections. Missing keys, failed decryption or a
+failed audit receipt produce a generic `503` with no history data.
+
+For a fresh **disposable synthetic database**, set a dedicated audit keyring
+before exercising student/contact writes. This command generates a synthetic
+key without printing it. Keep the same keyring when reusing that database.
+
+```sh
+export STUDENT_AUDIT_KEYRING="$(.venv/bin/python -c 'import json, secrets; print(json.dumps({"active":"synthetic-1","keys":{"synthetic-1":secrets.token_urlsafe(32)+"="}}))')"
+```
+
+Supply the keyring externally as JSON with `active` and `keys`. Each value
+in `keys` is a padded URL-safe Base64 encoding of 32 random bytes. When
+rotating, add a fresh key ID and retain the old entries for reads. Losing an
+old key makes its history pages unavailable. The audit envelope uses AES-256-GCM
+and binds the ciphertext to event, school, student, actor, operation and
+changed-field metadata. PostgreSQL append-only guards protect the outer
+timestamp and order. Database owners, superusers and DDL authority can bypass
+database-level protections. The envelope does not prove that an entire row
+has never been removed by such an actor.
+
+Fence old writers and run the additive `students.0005_protected_audit_history`
+migration from the migration role. Keep the previous writers retired and use a
+compatible roll-forward for recovery. Migration reversal is refused to protect
+stored ciphertext and receipts. Use a distinct, non-owner PostgreSQL runtime
+role with no inherited owner, DDL or `TRUNCATE` privileges on either audit table.
+After granting normal application privileges, restrict the audit tables and
+verify the resulting grants, including any inherited roles and database defaults.
+
+```sql
+REVOKE ALL ON students_auditevent, students_audithistoryread FROM PUBLIC, school_runtime;
+GRANT SELECT, INSERT ON students_auditevent, students_audithistoryread TO school_runtime;
+GRANT USAGE ON SEQUENCE students_audithistoryread_id_seq TO school_runtime;
+```
+
+Run protected history with Django debug and database statement/parameter logging
+disabled. Keep server diagnostics from logging failing row details. Existing
+reactivation reasons remain outside the encrypted envelope and require the same
+database access controls as other plaintext fields. Live key custody, backup
+recovery, retention and legal holds remain gated.

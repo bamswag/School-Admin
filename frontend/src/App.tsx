@@ -322,7 +322,7 @@ export default function App() {
             {current && route && currentScope ? (
               view.denied ? (
                 <>
-                  <h1 ref={heading} tabIndex={-1}>Students</h1>
+                  <h1 ref={heading} tabIndex={-1}>{route.history ? "Student history" : "Students"}</h1>
                   <button onClick={() => void refresh()}>Retry</button>
                 </>
               ) : route.create ? (
@@ -338,7 +338,7 @@ export default function App() {
                 )
               ) : (
                 <Students key={workspaceKey} scope={currentScope} institution={current.organisation.name}
-                  studentId={route.id} editing={route.edit} canCreate={canCreate} heading={heading} follow={follow}
+                  studentId={route.id} editing={route.edit} history={route.history} canCreate={canCreate} heading={heading} follow={follow}
                   draft={draft} onSaved={onSaved} />
               )
             ) : (

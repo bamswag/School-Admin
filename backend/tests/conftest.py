@@ -1,3 +1,7 @@
+import base64
+import json
+import secrets
+
 import pytest
 from rest_framework.test import APIClient
 
@@ -5,6 +9,12 @@ from apps.accounts.models import Membership, User
 from apps.identity.models import Person
 from apps.organisations.models import Organisation
 from apps.students.models import StudentRecord
+
+
+@pytest.fixture(autouse=True)
+def synthetic_audit_keyring(settings):
+    key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
+    settings.STUDENT_AUDIT_KEYRING = json.dumps({"active": "test", "keys": {"test": key}})
 
 
 @pytest.fixture

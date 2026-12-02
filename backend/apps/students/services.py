@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.identity.models import Person
 from apps.organisations.models import Organisation
 
+from .audit import encrypt_event, snapshot
 from .models import CONTACT_CAP_MESSAGE, MAX_EMERGENCY_CONTACTS, AuditEvent, EmergencyContact, StudentRecord
 
 
@@ -25,8 +26,10 @@ def _lock_student(student):
     )
 
 
-def _audit(actor, student, event_type, changed_fields, *, reactivation_reason=None):
-    AuditEvent.objects.create(
+def _audit(actor, student, event_type, changed_fields, *, subject=None, before=None, reactivation_reason=None):
+    if subject is None:
+        subject = student
+    event = AuditEvent(
         actor=actor,
         organisation=student.organisation,
         student_record=student,
@@ -34,6 +37,8 @@ def _audit(actor, student, event_type, changed_fields, *, reactivation_reason=No
         changed_fields=sorted(changed_fields),
         reactivation_reason=reactivation_reason,
     )
+    encrypt_event(event, student, subject, before or {}, snapshot(subject, changed_fields))
+    event.save(force_insert=True)
 
 
 def _allocate_student_number(organisation):
@@ -68,9 +73,10 @@ def create_student(actor, organisation, validated_data, contacts):
         **validated_data,
     )
     student.save()
-    for contact_data in contacts:
-        EmergencyContact.objects.create(student_record=student, **contact_data)
     _audit(actor, student, "student.created", [*validated_data, "student_number"])
+    for contact_data in contacts:
+        contact = EmergencyContact.objects.create(student_record=student, **contact_data)
+        _audit(actor, student, "contact.created", contact_data.keys(), subject=contact)
     return student
 
 
@@ -94,6 +100,7 @@ def update_student(actor, student, expected_version, validated_data, *, reactiva
     if not reactivating and reactivation_reason is not None:
         raise ValidationError({"reactivation_reason": "Only send a reason when reactivating a student."})
 
+    before = snapshot(student, validated_data)
     changed_fields = []
     for field, value in validated_data.items():
         if getattr(student, field) != value:
@@ -105,9 +112,16 @@ def update_student(actor, student, expected_version, validated_data, *, reactiva
     student.version += 1
     student.save()
     if reactivating:
-        _audit(actor, student, "student.reactivated", changed_fields, reactivation_reason=reactivation_reason)
+        _audit(
+            actor,
+            student,
+            "student.reactivated",
+            changed_fields,
+            before=before,
+            reactivation_reason=reactivation_reason,
+        )
     else:
-        _audit(actor, student, "student.updated", changed_fields)
+        _audit(actor, student, "student.updated", changed_fields, before=before)
     return student
 
 
@@ -123,7 +137,7 @@ def archive_student(actor, student, expected_version):
     student.updated_by = actor
     student.version += 1
     student.save()
-    _audit(actor, student, "student.archived", ["archived_at"])
+    _audit(actor, student, "student.archived", ["archived_at"], before={"archived_at": None})
     return student
 
 
@@ -143,7 +157,7 @@ def create_contact(actor, student, validated_data):
     require_contact_writer(student)
     _require_contact_slot(student.emergency_contacts.active())
     contact = EmergencyContact.objects.create(student_record=student, **validated_data)
-    _audit(actor, student, "contact.created", validated_data.keys())
+    _audit(actor, student, "contact.created", validated_data.keys(), subject=contact)
     return contact
 
 
@@ -152,13 +166,14 @@ def update_contact(actor, student, contact, validated_data):
     student = _lock_student(student)
     require_contact_writer(student)
     contact = get_object_or_404(student.emergency_contacts.active(), pk=contact.pk)
+    before = snapshot(contact, validated_data)
     changed_fields = []
     for field, value in validated_data.items():
         if getattr(contact, field) != value:
             setattr(contact, field, value)
             changed_fields.append(field)
     contact.save()
-    _audit(actor, student, "contact.updated", changed_fields)
+    _audit(actor, student, "contact.updated", changed_fields, subject=contact, before=before)
     return contact
 
 
@@ -169,7 +184,7 @@ def remove_contact(actor, student, contact):
     contact = get_object_or_404(student.emergency_contacts.active(), pk=contact.pk)
     contact.removed_at = timezone.now()
     contact.save(update_fields=["removed_at", "updated_at"])
-    _audit(actor, student, "contact.removed", ["removed_at"])
+    _audit(actor, student, "contact.removed", ["removed_at"], subject=contact, before={"removed_at": None})
     return contact
 
 
@@ -180,11 +195,12 @@ def restore_contact(actor, student, contact):
     contact = get_object_or_404(student.emergency_contacts.recoverable(timezone.now()), pk=contact.pk)
     active_contacts = student.emergency_contacts.active()
     _require_contact_slot(active_contacts)
+    before = snapshot(contact, ["removed_at", "is_primary"])
     changed_fields = ["removed_at"]
     if contact.is_primary and active_contacts.filter(is_primary=True).exists():
         contact.is_primary = False
         changed_fields.append("is_primary")
     contact.removed_at = None
     contact.save(update_fields=[*changed_fields, "updated_at"])
-    _audit(actor, student, "contact.restored", changed_fields)
+    _audit(actor, student, "contact.restored", changed_fields, subject=contact, before=before)
     return contact

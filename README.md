@@ -39,6 +39,7 @@ set -a; source .env; set +a
 ```
 
 The seed command reads `DEMO_ACCOUNT_PASSWORD`; no demo password is stored in the repository. All seeded email addresses use the reserved `.invalid` domain.
+Before testing student or contact writes, [set up the synthetic audit keyring](docs/backend-api-verification.md#protected-student-history-0029a3) in the backend process environment.
 
 Run the backend:
 

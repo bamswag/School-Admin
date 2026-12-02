@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type RefObject } from "react";
+import { useState, type FormEvent, type MouseEvent, type RefObject } from "react";
 import { ApiError, type InstitutionScope } from "./session";
 import { StudentEdit, type EditableStudent } from "./StudentEdit";
 import type { DraftState } from "./StudentCreate";
 import { EmergencyContacts, type Contact } from "./EmergencyContacts";
 import { StudentLifecycle } from "./StudentLifecycle";
+import { StudentHistory } from "./StudentHistory";
+import { useStudentRequest } from "./studentRequest";
 
 export const studentsPath = "/app/students";
 export const newStudentPath = studentsPath + "/new";
@@ -11,13 +13,13 @@ const studentsApi = "/api/v1/students/";
 const pageSize = 25;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function studentRoute(path: string): { id?: string; create?: true; edit?: boolean } | undefined {
+export function studentRoute(path: string): { id?: string; create?: true; edit?: boolean; history?: boolean } | undefined {
   if (path === studentsPath || path === studentsPath + "/") return {};
   if (path === newStudentPath || path === newStudentPath + "/") return { create: true };
-  const match = /^\/app\/students\/([^/]+)(\/edit)?\/?$/.exec(path);
+  const match = /^\/app\/students\/([^/]+)(?:\/(edit|history))?\/?$/.exec(path);
   if (!match) return undefined;
   const id = match[1];
-  return { id: uuid.test(id) ? id.toLowerCase() : id, edit: !!match[2] };
+  return { id: uuid.test(id) ? id.toLowerCase() : id, edit: match[2] === "edit", history: match[2] === "history" };
 }
 
 type StudentRow = {
@@ -45,36 +47,6 @@ function studentName(student: StudentRow) {
     .filter(Boolean).join(" ") || student.student_number;
 }
 
-type Result<T> = { data: T; error?: never } | { data?: never; error: unknown };
-
-function useStudentRequest<T>(scope: InstitutionScope, path: string | null) {
-  const [attempt, setAttempt] = useState(0);
-  const request = useMemo(() => ({ scope, path, attempt }), [scope, path, attempt]);
-  const [completion, setCompletion] = useState<{ request: typeof request; result: Result<T> }>();
-
-  useEffect(() => {
-    const { scope, path } = request;
-    if (!path) return;
-    const controller = new AbortController();
-    void scope.request<T>(path, { signal: controller.signal }).then(
-      (data) => {
-        if (!controller.signal.aborted && !scope.signal.aborted) {
-          setCompletion({ request, result: { data } });
-        }
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted && !scope.signal.aborted) {
-          setCompletion({ request, result: { error } });
-        }
-      },
-    );
-    return () => controller.abort();
-  }, [request]);
-
-  const result = completion?.request === request && !scope.signal.aborted ? completion.result : undefined;
-  return { result, retry: () => setAttempt((attempt) => attempt + 1) };
-}
-
 type ScreenProps = {
   scope: InstitutionScope;
   institution: string;
@@ -89,7 +61,10 @@ type EditingProps = {
   onSaved: (student: EditableStudent, scope: InstitutionScope) => void;
 };
 
-export function Students({ studentId, ...props }: ScreenProps & EditingProps & { studentId?: string }) {
+export function Students({ studentId, history, ...props }: ScreenProps & EditingProps & {
+  studentId?: string;
+  history?: boolean;
+}) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState({ query: "", page: 1 });
 
@@ -98,6 +73,10 @@ export function Students({ studentId, ...props }: ScreenProps & EditingProps & {
     setFilter({ query: search.trim(), page: 1 });
   }
 
+  if (studentId && history) {
+    return <StudentHistory key={studentId} {...props} studentId={uuid.test(studentId) ? studentId : undefined}
+      detailPath={uuid.test(studentId) ? `${studentsPath}/${studentId}` : studentsPath} />;
+  }
   if (studentId) return <Detail key={`${studentId}:${props.editing}`} {...props} studentId={studentId} />;
 
   return (
@@ -211,7 +190,11 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
       <a className="back-link" href={studentsPath} onClick={(event) => follow(event, studentsPath)}>Back to students</a>
       <div className="students-title">
         <h1 ref={heading} tabIndex={-1}>{student ? studentName(student) : "Student record"}</h1>
-        {canEdit && !lifecycleLocked && <a href={detailPath + "/edit"} onClick={(event) => follow(event, detailPath + "/edit")}>Edit student</a>}
+        <div className="create-actions">
+          {canEdit && !lifecycleLocked && <a href={detailPath + "/edit"} onClick={(event) => follow(event, detailPath + "/edit")}>Edit student</a>}
+          {student && canCreate && !lifecycleLocked &&
+            <a href={detailPath + "/history"} onClick={(event) => follow(event, detailPath + "/history")}>History</a>}
+        </div>
       </div>
       <p>{institution}</p>
       {student && editing && !canEdit && !student.archived_at &&

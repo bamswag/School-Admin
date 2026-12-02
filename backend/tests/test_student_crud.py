@@ -62,7 +62,10 @@ def test_create_student_is_atomic_and_audited():
     assert record.person.verification_status == "unverified"
     assert record.created_by == user
     assert record.emergency_contacts.get().full_name == "Taylor Example"
-    assert AuditEvent.objects.get(student_record=record).event_type == "student.created"
+    assert set(AuditEvent.objects.filter(student_record=record).values_list("event_type", flat=True)) == {
+        "student.created",
+        "contact.created",
+    }
 
 
 def test_future_date_of_birth_is_rejected():

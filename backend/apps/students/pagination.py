@@ -35,3 +35,10 @@ class StudentListPagination(PageNumberPagination):
         return replace_query_param(
             self.request.build_absolute_uri(), self.page_query_param, self.page.previous_page_number()
         )
+
+
+class AuditHistoryPagination(PageNumberPagination):
+    page_size = 25
+
+    def get_page_number(self, request, paginator):
+        return positive_integer(request, self.page_query_param, 1)

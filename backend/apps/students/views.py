@@ -1,6 +1,8 @@
+from django.db import DatabaseError, transaction
 from django.db.models import Prefetch, Q
 from django.http import Http404
 from django.utils import timezone
+from django.utils.cache import add_never_cache_headers
 from rest_framework import exceptions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
@@ -9,9 +11,10 @@ from rest_framework.response import Response
 from apps.accounts.models import Membership
 from apps.organisations.models import Organisation
 
-from .errors import public_student_error
-from .models import EmergencyContact, StudentRecord
-from .pagination import StudentListPagination
+from .audit import AuditUnavailable, protected_values
+from .errors import HistoryUnavailable, public_student_error
+from .models import AuditHistoryRead, EmergencyContact, StudentRecord
+from .pagination import AuditHistoryPagination, StudentListPagination
 from .serializers import (
     AuditEventSerializer,
     ContactRecoverySerializer,
@@ -55,6 +58,12 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
 
     def handle_exception(self, exc):
         return super().handle_exception(public_student_error(exc))
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        if self.action == "history":
+            add_never_cache_headers(response)
+        return response
 
     def get_membership(self):
         if not hasattr(self, "_membership"):
@@ -147,9 +156,32 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=["get"])
     def history(self, request, pk=None):
         self.require_writer()
-        student = get_scoped_object(self.get_queryset(), pk=pk)
+        student = get_scoped_object(self.get_queryset().prefetch_related(None), pk=pk)
         events = student.audit_events.filter(organisation_id=student.organisation_id).select_related("actor")
-        return Response(AuditEventSerializer(events, many=True).data)
+        include_values = request.query_params.get("include_values") == "true"
+        try:
+            if include_values:
+                paginator = AuditHistoryPagination()
+                page = paginator.paginate_queryset(events, request)
+                results = [dict(AuditEventSerializer(event).data, **protected_values(event)) for event in page]
+                response = paginator.get_paginated_response(results)
+            else:
+                metadata = events.defer(
+                    "payload_version", "payload_key_id", "payload_ciphertext", "reactivation_reason"
+                )
+                response = Response(AuditEventSerializer(metadata, many=True).data)
+            # Start with the receipt write to avoid upgrading a SQLite read lock.
+            with transaction.atomic(durable=True):
+                AuditHistoryRead.objects.create(
+                    actor=request.user,
+                    organisation_id=student.organisation_id,
+                    student_record=student,
+                    include_values=include_values,
+                    page=paginator.page.number if include_values else None,
+                )
+        except (AuditUnavailable, DatabaseError):
+            raise HistoryUnavailable from None
+        return response
 
     @action(detail=True, methods=["get", "post"], url_path="emergency-contacts")
     def emergency_contacts(self, request, pk=None):

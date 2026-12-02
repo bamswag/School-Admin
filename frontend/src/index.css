@@ -132,3 +132,15 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
   border-radius: 0.4rem;
   font: inherit;
 }
+
+.history-events { max-width: 60rem; padding-left: 1.75rem; overflow-wrap: anywhere; }
+.history-events > li { margin-block: 0.75rem; padding: 0.75rem; background: #fff; }
+.history-events h2 { margin: 0 0 0.75rem; font-size: 1.15rem; }
+.history-metadata { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.history-metadata div { min-width: 0; }
+.history-metadata dt { font-weight: 650; }
+.history-metadata dd { margin: 0; }
+.history-values { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.history-values caption { text-align: left; font-weight: 650; margin: 0.5rem 0; }
+.history-values td, .history-values th { text-align: left; padding: 0.35rem; border: 1px solid #ccd5ce; }
+.history-values td { white-space: pre-wrap; }

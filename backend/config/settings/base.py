@@ -5,6 +5,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "unsafe-local-only")
 DEBUG = False
+STUDENT_AUDIT_KEYRING = os.environ.get("STUDENT_AUDIT_KEYRING", "")
 ALLOWED_HOSTS = [host for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host]
 
 INSTALLED_APPS = [

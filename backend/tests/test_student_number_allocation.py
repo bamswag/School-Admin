@@ -7,10 +7,11 @@ from types import SimpleNamespace
 
 import pytest
 from django.apps import apps
-from django.db import connection, connections
+from django.db import connection, connections, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.identity.models import Person
 from apps.organisations.models import Organisation
 from apps.students import services
 from apps.students.models import AuditEvent, StudentRecord
@@ -85,12 +86,17 @@ def test_student_number_is_not_reissued_after_archive_and_purge(school_data):
     student = response.json()
     assert student["student_number"] == "BRS-0001"
     assert client.post(f"{STUDENTS}{student['id']}/archive/", {"version": 1}, format="json").status_code == 200
-    AuditEvent.objects.filter(student_record_id=student["id"]).delete()
-    StudentRecord.objects.filter(pk=student["id"]).delete()
+    # Simulate a previously purged record without deleting protected audit history.
+    with transaction.atomic():
+        number = services._allocate_student_number(school)
+        purged = StudentRecord.objects.create(
+            person=Person.objects.create(), organisation=school, student_number=number, **REQUIRED_FIELDS
+        )
+        purged.delete()
 
     response = client.post(STUDENTS, REQUIRED_FIELDS, format="json")
     assert response.status_code == 201
-    assert response.json()["student_number"] == "BRS-0002"
+    assert response.json()["student_number"] == "BRS-0003"
 
 
 @pytest.mark.django_db(transaction=True)
@@ -111,8 +117,8 @@ def test_postgresql_concurrent_creates_allocate_distinct_numbers(school_data, mo
             second_pid.put(connection.connection.info.backend_pid)
         return allocate(organisation)
 
-    def hold_first_after_audit(*args):
-        audit(*args)
+    def hold_first_after_audit(*args, **kwargs):
+        audit(*args, **kwargs)
         if not first_holding_lock.is_set():
             first_pid.put(connection.connection.info.backend_pid)
             first_holding_lock.set()

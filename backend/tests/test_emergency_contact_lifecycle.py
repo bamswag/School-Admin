@@ -128,8 +128,8 @@ def test_late_audit_failure_rolls_back_removal(writer, monkeypatch):
     contact = EmergencyContact.objects.create(student_record=student, **CONTACT)
     audit = services._audit
 
-    def fail_after_audit(*args):
-        audit(*args)
+    def fail_after_audit(*args, **kwargs):
+        audit(*args, **kwargs)
         raise DatabaseError("synthetic audit failure")
 
     monkeypatch.setattr(services, "_audit", fail_after_audit)
@@ -155,8 +155,8 @@ def test_postgresql_contact_writes_serialize_last_slot(school_data, monkeypatch,
     release_first = Event()
     first_pid, second_pid = Queue(), Queue()
 
-    def hold_first_after_audit(*args):
-        audit(*args)
+    def hold_first_after_audit(*args, **kwargs):
+        audit(*args, **kwargs)
         if not first_holds_lock.is_set():
             first_pid.put(connection.connection.info.backend_pid)
             first_holds_lock.set()
