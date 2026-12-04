@@ -1,5 +1,6 @@
 import re
 from collections.abc import Mapping
+from datetime import timedelta
 
 from rest_framework import serializers
 from rest_framework.utils.html import is_html_input
@@ -160,6 +161,25 @@ class StudentArchiveSerializer(RejectUnsupportedFields, serializers.Serializer):
 
 class StudentRestoreArchiveSerializer(StudentArchiveSerializer):
     status = serializers.ChoiceField(choices=StudentRecord.Status.choices)
+
+
+class DeletedStudentSerializer(serializers.ModelSerializer):
+    restore_until = serializers.SerializerMethodField()
+
+    def get_restore_until(self, student):
+        return student.deleted_at + timedelta(hours=48)
+
+    class Meta:
+        model = StudentRecord
+        fields = [
+            "id",
+            "student_number",
+            "legal_first_name",
+            "legal_last_name",
+            "deleted_at",
+            "restore_until",
+            "version",
+        ]
 
 
 class AuditEventSerializer(serializers.ModelSerializer):

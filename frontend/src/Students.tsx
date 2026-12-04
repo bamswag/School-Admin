@@ -5,6 +5,8 @@ import type { DraftState } from "./StudentCreate";
 import { EmergencyContacts, type Contact } from "./EmergencyContacts";
 import { StudentLifecycle } from "./StudentLifecycle";
 import { StudentRestore } from "./StudentRestore";
+import { StudentDeletion } from "./StudentDeletion";
+import { DeletedStudents } from "./DeletedStudents";
 import { StudentHistory } from "./StudentHistory";
 import { useStudentRequest } from "./studentRequest";
 
@@ -14,9 +16,10 @@ const studentsApi = "/api/v1/students/";
 const pageSize = 25;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function studentRoute(path: string): { id?: string; create?: true; edit?: boolean; history?: boolean } | undefined {
+export function studentRoute(path: string): { id?: string; create?: true; deleted?: true; edit?: boolean; history?: boolean } | undefined {
   if (path === studentsPath || path === studentsPath + "/") return {};
   if (path === newStudentPath || path === newStudentPath + "/") return { create: true };
+  if (path === studentsPath + "/deleted" || path === studentsPath + "/deleted/") return { deleted: true };
   const match = /^\/app\/students\/([^/]+)(?:\/(edit|history))?\/?$/.exec(path);
   if (!match) return undefined;
   const id = match[1];
@@ -65,6 +68,7 @@ type EditingProps = {
 export function Students({ studentId, history, ...props }: ScreenProps & EditingProps & {
   studentId?: string;
   history?: boolean;
+  deleted?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState({ query: "", page: 1, includeArchived: false });
@@ -74,6 +78,8 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
     setFilter({ ...filter, query: search.trim(), page: 1 });
   }
 
+  if (props.deleted) return props.canCreate ? <DeletedStudents scope={props.scope} follow={props.follow} /> :
+    <p role="alert">You do not have permission to view deleted students.</p>;
   if (studentId && history) {
     return <StudentHistory key={studentId} {...props} studentId={uuid.test(studentId) ? studentId : undefined}
       detailPath={uuid.test(studentId) ? `${studentsPath}/${studentId}` : studentsPath} />;
@@ -87,6 +93,7 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
         {props.canCreate && <a href={newStudentPath} onClick={(event) => props.follow(event, newStudentPath)}>New student</a>}
       </div>
       <p>{props.institution}</p>
+      {props.canCreate && <p><a href={studentsPath + "/deleted"} onClick={event => props.follow(event, studentsPath + "/deleted")}>Deleted students</a></p>}
       {props.canCreate && <label className="contact-primary">
         <input type="checkbox" checked={filter.includeArchived} onChange={event =>
           setFilter({ ...filter, includeArchived: event.target.checked, page: 1 })} />
@@ -171,11 +178,15 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
   const validId = uuid.test(studentId);
   const [lifecycleLocked, setLifecycleLocked] = useState(false);
   const [notice, setNotice] = useState<string>();
+  const [deleted, setDeleted] = useState(false);
   const { result, retry } = useStudentRequest<StudentDetail>(scope, validId ? studentsApi + studentId + "/" : null);
   const student = result?.data;
   const missing = !validId || (result?.error instanceof ApiError && result.error.status === 404);
   const detailPath = `${studentsPath}/${studentId}`;
   const canEdit = !!student && canCreate && !student.archived_at && Number.isInteger(student.version);
+  if (deleted) return <><h1 ref={heading} tabIndex={-1}>Student deleted</h1>
+    <p role="status">The student record was deleted. Authorised staff can restore it for 48 hours.</p>
+    <a href={studentsPath} onClick={event => follow(event, studentsPath)}>Back to students</a></>;
   if (student && editing && canEdit) {
     return <StudentEdit student={student} scope={scope} institution={institution} heading={heading}
       draft={draft} detailPath={detailPath} follow={follow} onSaved={onSaved} />;
@@ -239,6 +250,12 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
             setLifecycleLocked(locked);
           }} onReload={message => {
             setNotice(message);
+            setLifecycleLocked(false);
+            retry();
+          }} />}
+      {student && canCreate && Number.isInteger(student.version) &&
+        <StudentDeletion scope={scope} studentId={student.id} version={student.version} draft={draft}
+          onLock={setLifecycleLocked} onDeleted={() => setDeleted(true)} onReload={() => {
             setLifecycleLocked(false);
             retry();
           }} />}

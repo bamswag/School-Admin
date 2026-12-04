@@ -34,6 +34,10 @@ class StudentRecord(models.Model):
     country = models.CharField(max_length=100, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     archived_at = models.DateTimeField(null=True, blank=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        "accounts.User", on_delete=models.PROTECT, null=True, blank=True, related_name="deleted_students"
+    )
     archived_by = models.ForeignKey(
         "accounts.User", on_delete=models.PROTECT, null=True, blank=True, related_name="archived_students"
     )
@@ -49,10 +53,17 @@ class StudentRecord(models.Model):
 
     class Meta:
         constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(deleted_at__isnull=True, deleted_by__isnull=True)
+                    | models.Q(deleted_at__isnull=False, deleted_by__isnull=False)
+                ),
+                name="student_deletion_fields_consistent",
+            ),
             models.UniqueConstraint(
                 fields=["organisation", "student_number"],
                 name="unique_student_number_per_organisation",
-            )
+            ),
         ]
         indexes = [
             models.Index(fields=["organisation", "status", "archived_at"]),

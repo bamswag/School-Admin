@@ -27,6 +27,9 @@ Routes are under `/api/v1/students/`. Require authentication and an active insti
 | `GET`, `PATCH` | `/{student_id}/` | Reads or edits a selected-school record. `PATCH` requires the current `version`. |
 | `POST` | `/{student_id}/archive/` | Requires the current `version` and preserves lifecycle status. |
 | `POST` | `/{student_id}/restore-archive/` | Restores an archived record with current `version` and an explicit `status` of `active`, `completed`, or `withdrawn`. Requires an own-school writer. |
+| `POST` | `/{student_id}/delete/` | Recoverably deletes an own-school student using the current `version`. |
+| `GET` | `/deleted/` | Lists recoverable own-school students for writers, paginated at 25. |
+| `POST` | `/{student_id}/restore-deleted/` | Restores an in-window deleted student using the current `version`, preserving the prior archive and status state. |
 | `GET` | `/{student_id}/history/` | At 2.8, this returned audit metadata to active same-school memberships, including read-only. The [protected history contract](#protected-student-history-0029a3) restricts both modes to own-school writers and offers paginated before/after values. |
 | `GET`, `POST` | `/{student_id}/emergency-contacts/` | Lists or adds contacts under the selected student. `HEAD` is read-only. |
 | `PATCH` | `/{student_id}/emergency-contacts/{contact_id}/` | Edits a contact only under its exact parent. Archived records reject contact writes. |
@@ -34,6 +37,16 @@ Routes are under `/api/v1/students/`. Require authentication and an active insti
 Invalid writes return `400` with safe validation errors. Role or membership denials return `403` for authenticated callers. Missing, malformed and out-of-scope record IDs use generic `404` responses. Stale writes return `409` with refresh guidance. Database errors use safe responses without SQL or internal diagnostics.
 
 Archive restoration returns the existing student detail shape and retains the student ID, contacts and history. It clears the archive fields, increments the version and atomically records a protected `student.archive_restored` event. A current-version request for a non-archived student returns `409`. A retry with a stale version returns `409` and requires a refresh. The separate reasoned-reactivation rule for non-archived students remains in effect.
+
+### Recoverable student deletion (002.9C school path)
+
+Own-school institution administrators and administrative staff may delete a student with `POST /{id}/delete/` and `{version}`. Success returns `id`, `deleted_at`, `restore_until` and the new `version`. The student is excluded from ordinary lists, detail, history and contact routes, including archived discovery. `GET /deleted/?page=1` returns `{count, next, previous, results}` with 25 recoverable records per page. Items contain `id`, `student_number`, `legal_first_name`, `legal_last_name`, `deleted_at`, `restore_until` and `version`.
+
+`POST /{id}/restore-deleted/` accepts `{version}` and returns the ordinary student detail. Restoration before the 48-hour deadline retains the original ID, status, archived state and contacts. Missing, foreign and expired records return generic `404`; stale versions return `409`. Each successful change increments the version and commits a protected audit event in the same transaction. No physical deletion is performed. Fence all older readers and writers before enabling deletion. The forward-only `students.0006_student_recoverable_deletion` migration preserves existing records. The platform path requires separately reviewed MFA, confirmation, restricted audit and hold safeguards.
+
+### Archive restoration verification (002.9B)
+
+CI & Release Verification independently tested local commit `06d1395d59b10dd1946341c27acc4a52345ca9bd`: PostgreSQL 17 full suite 145 passed; SQLite 140 passed with five PostgreSQL-only skips; frontend 72 passed, with typecheck and production build passing. Ruff, Django checks, migration drift and the commit diff check passed. Database & Migrations independently tested PostgreSQL lock races and audit rollback on the matching implementation, with 36 focused passes; Security & Tenant Isolation found no in-scope blocker. Frontend & UX reported a synthetic Chrome/keyboard journey and zero axe violations on tested views at 360px. Frontend revocation during restore, manual screen reader, other browsers and GitHub CI remain unverified. See [§24.3](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for current implementation and push status. The separate 9A.3 revised-view PostgreSQL failure-injection rerun remains unverified.
 
 **Historical baseline at `51d34a3`:** whole-profile PATCH used the loaded version, while contact PATCH had no per-contact version precondition. Reactivation and no-op handling changed in 002.9A.2; protected history followed in 002.9A.3. Full school detail and the legacy list include central `person_id`. Contact conflict safeguards, identifier minimisation, guarded platform operations, student recovery, and public correction links remain planned work.
 

@@ -1,9 +1,11 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
+from apps.accounts.models import Membership
 from apps.identity.models import Person
 from apps.organisations.models import Organisation
 
@@ -18,12 +20,33 @@ class StudentConflict(Exception):
 STALE_VERSION = "The student record was changed by another user. Refresh the record and try again."
 SCHOOL_CODES = {"BRS", "SRA", "NHC", "STUD"}
 MAX_STUDENT_NUMBER_COUNTER = (1 << 63) - 1
+DELETION_WINDOW = timezone.timedelta(hours=48)
 
 
 def _lock_student(student):
-    return get_object_or_404(
+    locked = get_object_or_404(
         StudentRecord.objects.select_for_update(), pk=student.pk, organisation_id=student.organisation_id
     )
+    if locked.deleted_at is not None:
+        raise Http404
+    return locked
+
+
+def _lock_for_recovery(actor, student):
+    locked = get_object_or_404(
+        StudentRecord.objects.select_for_update(), pk=student.pk, organisation_id=student.organisation_id
+    )
+    if not Membership.objects.filter(
+        user=actor,
+        organisation_id=locked.organisation_id,
+        organisation__is_active=True,
+        active=True,
+        role__in=[Membership.Role.INSTITUTION_ADMIN, Membership.Role.ADMIN_STAFF],
+    ).exists():
+        from rest_framework.exceptions import PermissionDenied
+
+        raise PermissionDenied("An active institution membership is required.")
+    return locked
 
 
 def _audit(actor, student, event_type, changed_fields, *, subject=None, before=None, reactivation_reason=None):
@@ -159,6 +182,39 @@ def restore_archived_student(actor, student, expected_version, status):
     student.version += 1
     student.save()
     _audit(actor, student, "student.archive_restored", changed_fields, before=before)
+    return student
+
+
+@transaction.atomic
+def delete_student(actor, student, expected_version):
+    student = _lock_for_recovery(actor, student)
+    if student.deleted_at is not None:
+        raise Http404
+    if student.version != expected_version:
+        raise StudentConflict(STALE_VERSION)
+    student.deleted_at = timezone.now()
+    student.deleted_by = actor
+    student.updated_by = actor
+    student.version += 1
+    student.save()
+    _audit(actor, student, "student.deleted", ["deleted_at"], before={"deleted_at": None})
+    return student
+
+
+@transaction.atomic
+def restore_deleted_student(actor, student, expected_version):
+    student = _lock_for_recovery(actor, student)
+    if student.deleted_at is None or student.deleted_at <= timezone.now() - DELETION_WINDOW:
+        raise Http404
+    if student.version != expected_version:
+        raise StudentConflict(STALE_VERSION)
+    before = snapshot(student, ["deleted_at"])
+    student.deleted_at = None
+    student.deleted_by = None
+    student.updated_by = actor
+    student.version += 1
+    student.save()
+    _audit(actor, student, "student.deletion_restored", ["deleted_at"], before=before)
     return student
 
 

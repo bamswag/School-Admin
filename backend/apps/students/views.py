@@ -18,6 +18,7 @@ from .pagination import AuditHistoryPagination, StudentListPagination
 from .serializers import (
     AuditEventSerializer,
     ContactRecoverySerializer,
+    DeletedStudentSerializer,
     EmergencyContactSerializer,
     StudentArchiveSerializer,
     StudentCreateSerializer,
@@ -27,13 +28,16 @@ from .serializers import (
     StudentUpdateSerializer,
 )
 from .services import (
+    DELETION_WINDOW,
     archive_student,
     create_contact,
     create_student,
+    delete_student,
     remove_contact,
     require_contact_writer,
     restore_archived_student,
     restore_contact,
+    restore_deleted_student,
     update_contact,
     update_student,
 )
@@ -90,7 +94,9 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
             raise exceptions.PermissionDenied("This role cannot change student records.")
 
     def get_queryset(self):
-        queryset = StudentRecord.objects.filter(organisation=self.get_membership().organisation).prefetch_related(
+        queryset = StudentRecord.objects.filter(
+            organisation=self.get_membership().organisation, deleted_at__isnull=True
+        ).prefetch_related(
             Prefetch(
                 "emergency_contacts", queryset=EmergencyContact.objects.active(), to_attr="active_emergency_contacts"
             )
@@ -164,6 +170,42 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
         student = restore_archived_student(
             request.user, student, serializer.validated_data["version"], serializer.validated_data["status"]
         )
+        return Response(StudentRecordSerializer(student).data)
+
+    @action(detail=False, methods=["get"], url_path="deleted")
+    def deleted(self, request):
+        self.require_writer()
+        students = StudentRecord.objects.filter(
+            organisation=self.get_membership().organisation,
+            deleted_at__gt=timezone.now() - DELETION_WINDOW,
+        ).order_by("-deleted_at", "id")
+        paginator = AuditHistoryPagination()
+        page = paginator.paginate_queryset(students, request)
+        return paginator.get_paginated_response(DeletedStudentSerializer(page, many=True).data)
+
+    @action(detail=True, methods=["post"], url_path="delete")
+    def delete_record(self, request, pk=None):
+        self.require_writer()
+        student = get_scoped_object(self.get_queryset(), pk=pk)
+        serializer = StudentArchiveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        student = delete_student(request.user, student, serializer.validated_data["version"])
+        data = DeletedStudentSerializer(student).data
+        return Response({field: data[field] for field in ("id", "deleted_at", "restore_until", "version")})
+
+    @action(detail=True, methods=["post"], url_path="restore-deleted")
+    def restore_deleted(self, request, pk=None):
+        self.require_writer()
+        student = get_scoped_object(
+            StudentRecord.objects.filter(
+                organisation=self.get_membership().organisation,
+                deleted_at__gt=timezone.now() - DELETION_WINDOW,
+            ),
+            pk=pk,
+        )
+        serializer = StudentArchiveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        student = restore_deleted_student(request.user, student, serializer.validated_data["version"])
         return Response(StudentRecordSerializer(student).data)
 
     @action(detail=True, methods=["get"])

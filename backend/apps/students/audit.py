@@ -33,6 +33,7 @@ STUDENT_FIELDS = frozenset(
         "country",
         "status",
         "archived_at",
+        "deleted_at",
     }
 )
 CONTACT_FIELDS = frozenset({"full_name", "relationship", "phone", "email", "is_primary", "removed_at"})
