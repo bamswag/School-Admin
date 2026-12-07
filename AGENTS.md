@@ -11,6 +11,7 @@ Expand reading for every affected area, cross-cutting concern or ambiguity. If a
 - Courses, student enrolments and retention/performance analytics are approved as separate future scope only; do not implement or schedule them without explicit owner authorisation. Keep the current MVP and roadmap unchanged. Do not add attendance, assessments, qualifications, placements, finance, training statistics, document uploads or student accounts.
 - Run and report the relevant tests. Any tenant, field, or privilege-isolation failure blocks release.
 - Record owner-approved requirement changes in `docs/decision-log.md`; never silently turn a proposal or TBD into a confirmed requirement.
+- 002.9C-S is the school deletion path within Task 002; 002.9C-P is separate from prototype-only 2.10 acceptance. Neither this split nor passing 2.10 authorises privileged activation or waives Gate 3.
 
 ## Task briefs, verification, and handoffs
 

@@ -1,6 +1,12 @@
 # Backend API inventory and verification
 
-This record includes historical API checkpoints and the locally tested 002.9B restoration contract at `06d1395`. As checked on 2 December 2026, that commit was not on GitHub `main`; the working-tree contract is not evidence of remote availability or production readiness. See the [master plan roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for current task, GitHub, and release status.
+This record includes historical API checkpoints and the 002.9B/002.9C-S contracts. On 7 December 2026 GitHub `main` was verified at `332cf6023382fbe819bf402526634dd89c98ab36`, including commits `06d1395` and `601d14d`. Publication and CI are not production approval; see the [master plan roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for acceptance and remaining checks.
+
+### Repository verification — 7 December 2026
+
+At `332cf6023382fbe819bf402526634dd89c98ab36` on macOS, the working tree contained uncommitted Markdown changes only; application and migration files matched HEAD. New local checks used Python 3.12.10 and disposable pytest SQLite: from `backend/`, `../.venv/bin/python -m pytest -q -ra --tb=short -p no:cacheprovider` passed 145 and skipped five PostgreSQL-only tests; `manage.py check`, `manage.py makemigrations --check --dry-run` and `ruff check .` passed via `../.venv/bin`. From `frontend/`, Node 24.22.2 ran `npm test -- --run` (83 passed), `npm run typecheck` and `npm run build`, all passing. The default Node 25 executable failed to start due to a missing system `libsimdjson.33.dylib`; using Node 24 resolved the local check. Local PostgreSQL was not rerun.
+
+GitHub [CI run 47813562402](https://github.com/bamswag/School-Admin/actions/runs/47813562402) at the same commit passed both jobs; the backend job log reports 150 PostgreSQL tests passed and Django, drift and Ruff checks passed. Frontend CI passed tests, typecheck and build; its test count was not independently extracted. Earlier independent reviews and browser results below are historical evidence, not rerun in this audit. Manual screen reader, secondary browser, mixed-version failover, the 9A.3 revised-view PostgreSQL failure injection and the other limitations in §24.3 remain unverified.
 
 ## Demo session API
 
@@ -38,7 +44,11 @@ Invalid writes return `400` with safe validation errors. Role or membership deni
 
 Archive restoration returns the existing student detail shape and retains the student ID, contacts and history. It clears the archive fields, increments the version and atomically records a protected `student.archive_restored` event. A current-version request for a non-archived student returns `409`. A retry with a stale version returns `409` and requires a refresh. The separate reasoned-reactivation rule for non-archived students remains in effect.
 
-### Recoverable student deletion (002.9C school path)
+### Recoverable student deletion (002.9C-S school path)
+
+The expiry-display fix is recorded locally at `d01f3b6`, based on published `332cf60`. Displayed rows are hidden at the device's recovery deadline and the list is revalidated. The server enforces the recovery deadline. If a device clock is ahead, a still-recoverable row can be hidden until the clock is corrected; the interface prompts staff to check the clock. CI & Release Verification independently tested the exact candidate: PostgreSQL 150 passed, SQLite 145 passed with five PostgreSQL-only skips, and frontend 86 passed. Clean PostgreSQL migration, Ruff, Django, drift, typecheck and build passed. Database & Migrations independently verified reverse-order lifecycle races and a request crossing expiry while waiting for a PostgreSQL row lock on the unchanged backend. Security reviewed the final expiry diff. Frontend & UX reported Chrome checks of recovery, keyboard, role, session and school-switch flows. Browser deadline passage, final-diff axe, manual screen reader and other-browser evidence remain unverified. See §24.3 for acceptance and publication status.
+
+The owner subsequently separated this school path from the future privileged platform path, 002.9C-P. The latter is outside prototype-only 2.10 acceptance and is not implemented by this contract. Confirmed future hold policy is recorded in the [decision register](../School%20Admin%20Project%20Decisions.md#owner-decision--split-school-and-privileged-deletion); this school checkpoint does not demonstrate hold enforcement or live approval.
 
 Own-school institution administrators and administrative staff may delete a student with `POST /{id}/delete/` and `{version}`. Success returns `id`, `deleted_at`, `restore_until` and the new `version`. The student is excluded from ordinary lists, detail, history and contact routes, including archived discovery. `GET /deleted/?page=1` returns `{count, next, previous, results}` with 25 recoverable records per page. Items contain `id`, `student_number`, `legal_first_name`, `legal_last_name`, `deleted_at`, `restore_until` and `version`.
 
@@ -48,7 +58,7 @@ Own-school institution administrators and administrative staff may delete a stud
 
 CI & Release Verification independently tested local commit `06d1395d59b10dd1946341c27acc4a52345ca9bd`: PostgreSQL 17 full suite 145 passed; SQLite 140 passed with five PostgreSQL-only skips; frontend 72 passed, with typecheck and production build passing. Ruff, Django checks, migration drift and the commit diff check passed. Database & Migrations independently tested PostgreSQL lock races and audit rollback on the matching implementation, with 36 focused passes; Security & Tenant Isolation found no in-scope blocker. Frontend & UX reported a synthetic Chrome/keyboard journey and zero axe violations on tested views at 360px. Frontend revocation during restore, manual screen reader, other browsers and GitHub CI remain unverified. See [§24.3](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for current implementation and push status. The separate 9A.3 revised-view PostgreSQL failure-injection rerun remains unverified.
 
-**Historical baseline at `51d34a3`:** whole-profile PATCH used the loaded version, while contact PATCH had no per-contact version precondition. Reactivation and no-op handling changed in 002.9A.2; protected history followed in 002.9A.3. Full school detail and the legacy list include central `person_id`. Contact conflict safeguards, identifier minimisation, guarded platform operations, student recovery, and public correction links remain planned work.
+**Historical baseline at `51d34a3`:** whole-profile PATCH used the loaded version, while contact PATCH had no per-contact version precondition. Reactivation and no-op handling changed in 002.9A.2; protected history followed in 002.9A.3 and school deletion recovery in 002.9C-S. Full school detail and the legacy list include central `person_id`. Contact conflict safeguards, identifier minimisation, guarded platform operations and public correction links remain planned work.
 
 ### Student listing pagination (002.5)
 

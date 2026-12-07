@@ -1,6 +1,6 @@
-# HSRMS — AN-01: Course Structure & Intake Management
+# Horseracing School Admin Project — AN-01: Course Structure & Intake Management
 
-**Status:** Planning complete — awaiting owner review
+**Status:** Owner-confirmed future planning decisions; technical details remain open
 **Scope:** Future Courses & Analytics module only
 **Implementation:** Not authorised
 
@@ -28,6 +28,12 @@ It contains:
 Each course belongs to one institution.
 
 **Course codes must be unique within an institution. Different institutions may use the same course code. Each course remains institution-owned and strictly isolated from other institutions.**
+
+**Owner-confirmed Rounds C–D:** Institution administrators and administrative staff may create, edit, archive, cancel and reopen courses and intakes; read-only staff may view authorised information but cannot modify it. Once used for an enrolment, a course code is locked, and codes remain permanently reserved within the institution even after archive. A genuinely different course needing another code is created as a new course. See the [authoritative decisions](../School%20Admin%20Project%20Decisions.md#owner-decisions--7-december-2026).
+
+Authorised administrative staff may merge duplicate intakes only within the same institution, course and academic year. First correct wrong dates through the audited correction workflow. Preview the merge, choose the survivor, review retained dates and affected enrolments, and preserve individual student starts, all enrolment/intake/audit history and historical reporting. There is no automatic one-click undo; reversal requires restoring or creating an appropriate intake and reassigning enrolments through audited corrections. An accidental intake may be removed only if no student has ever been enrolled, retaining an administrative audit; being currently empty is insufficient.
+
+The confirmed AN-02 same-date grouping rule remains in force. An exception for genuinely distinct cohorts on identical dates is [proposed only](../School%20Admin%20Project%20Decisions.md#c-identical-date-intakes) and requires owner approval; confirmed duplicate-merge rules remain unchanged.
 
 ### Intakes
 

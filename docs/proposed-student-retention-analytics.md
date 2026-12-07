@@ -1,4 +1,4 @@
-# HSRMS — Student Retention & Performance Analytics
+# Horseracing School Admin Project — Student Retention & Performance Analytics
 **Proposed Specification | Planning Only**
 
 **Status:** Owner decisions gathered; not approved for development.
@@ -11,7 +11,7 @@
 
 ## 1. Purpose
 
-Add an analytics module to the existing Horseracing Student Record Management System.
+Add an analytics module to the future Horseracing School Admin Project.
 
 It will help each school understand:
 
@@ -84,22 +84,23 @@ Rules:
 
 ## 3. Course and Student Information
 
-Each school can create courses with:
+Each school can create reusable course definitions with:
 
 - Course name and code.
 - Course type.
-- Academic year.
-- Course start and end dates.
-- A final-results date.
 - Additional school-specific fields.
+
+Each intake owns its delivery start and end dates, academic year and final-results date. Each enrolment separately retains its actual student start and completion dates. See [AN-01](future-an-01-course-intakes.md).
 
 The academic year runs from **1 August to 31 July**.
 
-A course belongs to the academic year in which it starts. For example, a course beginning in June 2025 belongs to **2024/25**, even if it finishes in October 2025.
+An intake belongs to the academic year in which its delivery starts. For example, an intake beginning in June 2025 belongs to **2024/25**, even if it finishes in October 2025.
 
 When a student joins a course, create a separate enrolment record containing their actual start date, progress and eventual result.
 
 Students can attend multiple courses. Each enrolment counts separately for course completion and withdrawal, but a student is counted only once in school-wide graduate employment figures.
+
+How to count one person with two approved same-school student records remains an [open decision](../School%20Admin%20Project%20Decisions.md#a-same-school-identity-and-graduate-counting). The proposed association is not approved; unresolved potential duplicates must not be silently deduplicated or reported as a confirmed unique-person count.
 
 If a student transfers between courses at the same school:
 
@@ -124,7 +125,7 @@ Schools use a shared list of employment industries, including **Other**. Only th
 
 When it is unclear whether a job belongs to horseracing, authorised staff review its classification. Until then, the classification remains **Pending**.
 
-Late or corrected updates can conflict with earlier records. Preserve the source and relevant dates and historical updates, including corrections, rather than allowing a historical backfill to overwrite newer information. Keep uncertain industries Pending. The procedure for resolving equal-date or conflicting evidence, correction authority and source reliability remains unresolved; do not invent a precedence rule. Corrected results must preserve prior report versions as specified in §7, subject to approved retention and legal obligations.
+Late or corrected updates can conflict with earlier records. Flag conflicts for authorised institution staff, who review, select appropriate information and record reasoning. Institution administrators and administrative staff may correct information with a reason and protected audit; read-only staff cannot edit. Preserve source, original updates, corrections and relevant dates, never automatically prefer latest entry or let historical backfill silently overwrite newer information. Keep uncertain industries Pending. Updates may be made anytime without unnecessary routine approval. Actual job start may remain unknown; record the date reported employment was confirmed to apply separately from actual start and the received/entered date. Corrected results preserve prior report versions under §7, subject to approved retention and legal obligations. See [owner decisions](../School%20Admin%20Project%20Decisions.md#owner-decisions--7-december-2026).
 
 Graduates' profiles show their latest employment information and earlier employment updates and survey answers, subject to the user's record-access permissions.
 
@@ -233,17 +234,20 @@ The module must use fictional information during development until the necessary
 These are **not approved design rules** yet:
 
 1. The exact definition of a graduate for employment reporting when the same person finishes several courses.
-2. How schools will check and correct conflicting employment updates.
+2. Detailed conflict-review interface and any remaining source-reliability rules; authorised staff review and select with reasoning as confirmed above.
 3. How individual-record exports and small-group privacy rules should work together.
 4. How long employment histories, survey answers and report versions should be retained.
 5. How to handle graduates without usable email addresses or who should no longer receive surveys.
 6. The exact list of industries and the rules for deciding whether borderline jobs belong to horseracing.
 7. The technical method for safely recalculating and exporting reports.
+8. Whether employment information needs a separate verification status, the final viewing/editing interface, and whether graduates may have multiple simultaneous current jobs and how those affect reporting.
+
+The existing institution roles are administrator, administrative staff and read-only. The owner's SRA staffing estimate and expected read/write mix are planning context, not an institutional agreement. No employment-specific role or additional institution permission tier is authorised.
 
 ### Risks and unresolved design boundaries
 
 - **Multiple courses:** Counting graduates more than once can inflate school-wide employment figures; confusing people with enrolments can distort course completion or withdrawal rates. Each course enrolment is counted separately for those course rates, while each graduate is counted once in school-wide employment figures. Preserve every course history and transfer; do not automatically count transfers as withdrawals. Course-filtered employment attribution and other edge cases remain undecided.
-- **Historical accuracy:** Late answers, backfills, erroneous corrections and conflicting sources can reverse apparent employment outcomes. Preserve status and receipt dates, source, history and published report versions. Decide how authorised staff review conflicts, corrections, same-date evidence and unknown or unverified industries before implementation.
+- **Historical accuracy:** Late answers, backfills, erroneous corrections and conflicting sources can reverse apparent employment outcomes. Preserve status and receipt dates, source, history and published report versions. Staff review conflicts and correct with a reason; interface details, any separate verification status and treatment of simultaneous current jobs remain open.
 - **Survey privacy and retention:** Retention periods for employment records, completed surveys, exports and report versions remain undecided, as do access to historical answers, unusable contact details and opt-outs from further contact. Protect personal information, including information about under-18s. Future-scope approval is not a lawful basis, institutional agreement or permission to collect real employment information.
 
 ## 11. Development Boundaries

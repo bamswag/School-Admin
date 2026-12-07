@@ -1,13 +1,13 @@
-# Horseracing Student Record Management System
+# Horseracing School Admin Project
 
 Synthetic-data, non-production prototype for the four prospective education tenants named in [`School Admin Project Master Plan.md`](<School Admin Project Master Plan.md>). BHA is represented separately as an oversight organisation. No institution has approved or adopted this software.
 
 ## What is in the prototype
 
-This working-tree overview includes archive restoration from local commit `06d1395`, which is not on GitHub `main` at the 2 December 2026 check. See [§24.3](<School Admin Project Master Plan.md#243-task-002-completion-roadmap>) for separate implementation, test and publication status. The prototype is not approved for production or real personal data.
+Archive restoration and school-staff deletion/recovery are present in the working tree and published on GitHub `main` at the verified `332cf60` checkpoint. See [§24.3](<School Admin Project Master Plan.md#243-task-002-completion-roadmap>) for separate implementation, test, acceptance and publication status. The prototype is not approved for production or real personal data.
 
 - Django 5.2/DRF backend with custom users, organisations, memberships, unverified persons, and minimal student records.
-- Tenant-scoped student list, search, detail, create, edit, archive and archive restoration, plus emergency-contact management. The backend enforces institution roles, validates writes, and rejects stale edits.
+- Tenant-scoped student list, search, detail, create, edit, archive and archive restoration, plus school-writer recoverable deletion/recovery and emergency-contact management. The backend enforces institution roles, validates writes, and rejects stale edits.
 - Protected student and contact change history for own-school writers, with encrypted before/after values for supported changes and separately recorded history reads. Older events may not contain values.
 - Demo session login and logout, CSRF protection, active membership checks, and a 60-minute idle timeout.
 - Idempotent synthetic seed command for BRS, SRA, NHC, The National Stud, BHA, demo role accounts, and one fictional student per school.
@@ -81,7 +81,7 @@ restores the server session and selects the first authorised institution.
 Open **Students** to search and page through records for the selected school.
 The list is at `/app/students` and read-only details are at `/app/students/:id`.
 Authorised staff can create, edit and manage emergency contacts from the Students area.
-Authorised writers can find archived students and restore them with a chosen status. Student deletion and its recovery remain planned; consult the roadmap for checkpoint and verification status.
+Authorised writers can restore archived students with a chosen status and recover deleted students within 48 hours. The separate privileged platform deletion path remains deferred; consult the roadmap for acceptance and verification status.
 Use only the synthetic accounts from `seed_demo` and the password you set locally.
 
 ## Checks

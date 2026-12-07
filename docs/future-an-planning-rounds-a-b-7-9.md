@@ -1,9 +1,11 @@
-# HSRMS — Roadmap & Decisions Handoff
+# Horseracing School Admin Project — Roadmap & Decisions Handoff
 ## Future Courses, Enrolments & Analytics — Planning Consolidation
 
 **Scope:** Confirmed Rounds A and B, plus AN-02 Rounds 7–9.
 
 **Status:** Planning decisions confirmed by project owner. No development authorisation.
+
+**Pending interpretation:** An exception for distinct cohorts with identical dates is [proposed only](../School%20Admin%20Project%20Decisions.md#c-identical-date-intakes); the existing same-date grouping rule continues unless the owner approves a change. The separate confirmed merge safeguards remain unchanged.
 
 This handoff supplements the previous AN-01 and AN-02 Rounds 1–6 handoff. Preserve all previously confirmed decisions unless explicitly superseded below.
 

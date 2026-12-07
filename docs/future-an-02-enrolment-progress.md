@@ -1,4 +1,4 @@
-# HSRMS — Roadmap & Decisions Handoff
+# Horseracing School Admin Project — Roadmap & Decisions Handoff
 ## AN-02: Student Enrolments & Course Progress
 
 **Purpose:** Synchronise all newly confirmed planning decisions from AN-02 Rounds 1–6, including subsequent corrections to AN-01's proposed staff workflow.
@@ -112,6 +112,8 @@ When two existing intakes overlap and automatic matching is ambiguous, the stude
 **Superseded:** Round A approves a separate Courses & Intakes administration page alongside the ordinary student-record workflow.
 
 If two groups of the same course run on identical dates, group them into one intake for simplicity.
+
+This remains the confirmed rule. A possible exception for genuinely distinct cohorts is [proposed, not approved](../School%20Admin%20Project%20Decisions.md#c-identical-date-intakes).
 
 Preserve AN-01's approved rules concerning independent course definitions, school-local unique course codes, multiple intakes, historical preservation, cancellations and archival.
 
