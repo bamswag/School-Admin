@@ -4,7 +4,7 @@
 **Document ID:** HSRMS-MASTER-001  
 **Version:** 2.3 (three-round architecture consolidation)\
 **Originally prepared:** 18 November 2026  
-**Updated:** 1 December 2026\
+**Updated:** 2 December 2026\
 **Owner:** Independent software developer / prospective SaaS provider  
 **Status:** USER-CONFIRMED DESIGN BASELINE; TASK 002 IN PROGRESS; TASK 003 ON HOLD; stakeholder and legal approvals pending\
 **Delivery context:** Original one-month fictional-data prototype aspiration. Current Task 002 evidence and sequencing are tracked in §24.3.\
@@ -42,12 +42,35 @@
 ### 0.3 Scope and core boundaries
 
 1. Exactly four education institutions: **British Racing School (BRS), Scottish Racing Academy (SRA), National Horseracing College (NHC), The National Stud**. **BHA is an oversight consumer, not a school.**
-2. Student record management only: registration, authorised record CRUD, fields, history, status, archive, recoverable deletion, imports, BHA approved search/identity/exports. **No** courses, training statistics, attendance, qualification, placement, finance, student accounts or V1 document uploads.
+2. Current student-record MVP: registration, authorised record CRUD, fields, history, status, archive, recoverable deletion, imports, BHA approved search/identity/exports. Courses, enrolments and retention/performance analytics are approved as a separate future scope only, without development authorisation or changes to the current roadmap. **No** courses or analytics in current work; no attendance, qualification, placement, finance, student accounts or V1 document uploads.
 3. One website and one PostgreSQL database, with independent school-owned records and strict Django permission/tenant enforcement; evaluate PostgreSQL Row-Level Security as defence in depth.
 4. No student data from a real school in development/test demos. No invented BHA integration or sharing authority.
 5. Institution staff handle possible duplicate students within their school; **all authorised BHA staff** handle cross-school identity verification/link/unlink.
 6. The planned platform administrator has **direct cross-school read, edit and recoverable delete** powers under a separate privileged path. Mandatory MFA, protected audit and institutional/legal approval are prerequisites for live use. Ordinary school users remain tenant-scoped.
 7. See §3 and the [decision register](School%20Admin%20Project%20Decisions.md#architecture-decisions--30-november-2026) for Sections A–O and three architecture rounds. The formal supersession matrix resolves older wording. Product outcomes, engineering designs, actual implementation and live approvals are distinct.
+
+### 0.4 Project-wide safety and task reading
+
+Before any repository change, read `AGENTS.md`, this section, the relevant [roadmap entry, dependencies and next handoff](#243-task-002-completion-roadmap), and all requirements, approved decisions, contracts and verification gates applicable to the task. Read [README setup](README.md#local-setup) when needed. Inspect the current Git baseline and task-relevant files and tests. Expand reading when other areas, cross-cutting concerns or ambiguities are involved; stop affected work and raise unresolved requirements or conflicts with Roadmap & Decisions. A task-specific reading path does not override a separately required audit, review or gate. The full master plan and [decision register](School%20Admin%20Project%20Decisions.md) remain authoritative references, not optional summaries.
+
+- Work only within the expressly authorised task and milestone; Task 003 remains on hold. Do not invent requirements or treat future design as permission to implement it.
+- Use synthetic data only. Do not add real institutional data, credentials, logos, workflows or integrations without authorisation. No student accounts, document uploads, courses, attendance, assessments, qualifications, placements, finance or training analytics.
+- Enforce school ownership and tenant, role and field isolation server-side. BHA is a separate oversight consumer, not a school; no personal fields without an active approved grant, and no real-data disclosure without formal lawful approval. Any tenant, field or privilege leak blocks release.
+- Preserve approved decisions, independent reviews and applicable release gates. Real data and live use require the governance, security and operational approvals in §§16–17 and 27. Report unverified claims as unverified; never infer school/BHA approval.
+
+### 0.5 Document navigation
+
+| Need | Read |
+|---|---|
+| Current task status, lead, dependencies and next handoff | [§24.3 Task 002 roadmap](#243-task-002-completion-roadmap); [§24.6 brief and handoff templates](#246-task-brief-and-handoff-templates) |
+| Requirements, workflows and permissions | [§4 requirements](#4-functional-requirements-with-acceptance-criteria-current-design), [§8 security boundaries](#8-permissions-role-matrix-and-security-boundaries), [§9 workflows](#9-core-application-workflows), and the affected task sections |
+| Approved decisions and historical precedence | [Decision register](School%20Admin%20Project%20Decisions.md), including its [supersession matrix](School%20Admin%20Project%20Decisions.md#supersession-matrix); [decision log](docs/decision-log.md) |
+| Existing API contracts and revision-specific checks | [Backend API verification record](docs/backend-api-verification.md); other verification records linked from the roadmap as applicable |
+| Research and its limitations | [§25 research sources](#25-verified-research-sources-and-verification-caveats) |
+| Decisions, requirements and risk traceability | [§29 traceability](#29-decision-traceability-and-risk-controls); [§23 open decisions](#23-remaining-decisions-and-approval-ownership) |
+| Future work and release gates | [§28 future workstreams](#28-dependency-driven-future-workstreams); [§27 milestone gates](#27-end-to-end-milestone-gates) |
+| Separate future scope | [Courses, enrolments and student retention analytics](docs/proposed-student-retention-analytics.md) — owner-approved future scope, planning only and outside the current MVP and roadmap. Read-only individual downloads remain a proposed permission change requiring security/privacy review and further approval. |
+| Future course and enrolment decisions | [AN-01 course/intake planning](docs/future-an-01-course-intakes.md), [AN-02 enrolment decisions](docs/future-an-02-enrolment-progress.md), and [later Rounds A/B and 7–9](docs/future-an-planning-rounds-a-b-7-9.md); AN-05 owns detailed analytics calculations. Planning only, not implementation tasks. |
 
 ---
 
@@ -76,7 +99,7 @@
 | **The National Stud** | Official education pages describe thoroughbred industry training including longer and short courses [S4]. | Institution-specific record fields; stud/breeding activities do not justify building training modules now. | Admin workflows, IDs, records systems and required extra fields. |
 | **BHA** — British Horseracing Authority | Public recruitment/training pages describe an industry-wide recruitment and training role [S5]. | Scoped BHA API and portal *if formal access is agreed*. | Existing BHA APIs, specific data purposes, legal basis, permitted fields, search/export rights, real integration systems. |
 
-**[OUT OF SCOPE]** Other racing colleges, partner colleges, employer portals, awarding bodies, the whole horse-racing workforce and industry training statistics. Such entities may exist as external references later but **must not become target tenants**.
+**[OUT OF CURRENT SCOPE]** Other racing colleges, partner colleges, employer portals, awarding bodies, the whole horse-racing workforce and industry training statistics. The separate owner-approved future analytics proposal does not make those entities target tenants or authorise current implementation.
 
 ### 2.1 Stakeholders and people
 
@@ -267,7 +290,7 @@ flowchart LR
 
 ### 6.2 Implemented boundary and planned extension points
 
-At `51d34a3`, the React/Vite prototype has sign-in, institution switching, student search/list/detail/create/edit and contact recovery. Django apps `accounts`, `organisations`, `identity`, and `students` deliver the session and selected-school API. PostgreSQL persists memberships, a central unverified person, a school-owned record, issued-number high-water state, contacts and change metadata. The same-origin prototype session and CSRF contract is in the [verified API inventory](docs/backend-api-verification.md). Status and archive mutations exist in the backend. Status/archive/history frontend work, full audit protection, archive restoration, and student recovery are pending.
+At the historical `51d34a3` checkpoint, the React/Vite prototype had sign-in, institution switching, student search/list/detail/create/edit and contact recovery; status/archive/history frontend work, protected audit, archive restoration and student recovery were pending. Django apps `accounts`, `organisations`, `identity`, and `students` delivered the session and selected-school API. Since then, status/archive controls and protected history reached `c287c26`, and archive restoration was implemented locally at `06d1395`. Student deletion recovery remains planned. See [§24.3](#243-task-002-completion-roadmap) for current implementation, test and push status and the [API inventory](docs/backend-api-verification.md) for contracts.
 
 Planned public submissions enter a school review queue and create the official record only after approval. A separately authorised matching service consumes minimal approved identity evidence, while the BHA delivery layer independently checks operation-specific disclosure grants. Export, import and notification workers receive scoped job references and recheck permissions before sensitive processing or delivery. These queues, grants, identity workflows, privileged access pathways and production environments are design work, not deployed services.
 
@@ -383,7 +406,7 @@ Add indexes after measuring needs: `(organisation_id, status, archived_at, delet
 
 **Read-only staff:** By default can view the full authorised school record, including address and emergency contacts. Institution admin/admin staff can hide **individual fields** or **entire records** from read-only users; do not show hidden-record existence in lists, searches, counts, IDs, exports or notifications. This internal visibility policy is independent from BHA grants.
 
-AD-01 denies all student edit-history fields, existence signals and metadata to read-only staff, including in nested resources, serializers, counts, searches, exports and UI. At the 2.8 checkpoint the history endpoint still accepts read-only memberships and exposes actor email and changed-field names. Fix the server-side role gate before enabling full-value history. Direct platform record-read rights do not automatically grant audit access or destructive writes.
+AD-01 denies all student edit-history fields, existence signals and metadata to read-only staff, including in nested resources, serializers, counts, searches, exports and UI. At the historical 2.8 checkpoint the history endpoint accepted read-only memberships and exposed actor email and changed-field names; 9A.1 added the writer gate before 9A.3 protected history. See [§24.3](#243-task-002-completion-roadmap) for evidence. Direct platform record-read rights do not automatically grant audit access or destructive writes.
 
 | Audience / purpose | Target access and boundary |
 |---|---|
@@ -795,7 +818,7 @@ Run tests using fictional records only. This matrix specifies expected behaviour
 
 §24.3 supersedes the original Week 1–4 schedule for Task 002. Use the following principles when taking up work:
 
-1. **Preserve existing implementation.** Read actual backend models/migrations, service code, APIs, frontend components, tests, `README.md`, `AGENTS.md` and the current decision docs. Record supported features as implemented/partial/missing/contradictory.
+1. **Preserve existing implementation.** Follow §0.4 and inspect the actual files, tests, contracts and decisions relevant to the authorised task; expand the inspection as its dependencies and risks require. Record relevant features as implemented/partial/missing/contradictory. The broader future Task 003 audit in §24.2 remains required when applicable.
 2. **Keep planning independent from execution.** The owner has explicitly chosen not to submit Task 003 yet. No schema, route, code or repo edits are authorised by these revised documents.
 3. **When a future Task 003 is explicitly requested:** Carry out a change-only gap analysis first, then targeted work on missing student rules/UI, in small validated increments; do not rebuild Tasks 001/002.
 4. **Later evaluation slices:** Institution SSO and invitation flows; student public forms and import reviews; custom settings; BHA grant policy preview, BHA identity review (all BHA staff), consolidation; protected exports/notifications; pilot UAT.
@@ -895,6 +918,8 @@ Inspect `AGENTS.md`, `README.md`, current master/discovery docs, Django apps/mod
 
 **Roadmap & Decisions** maintains this section and resolves sequencing and scope questions with the owner. Each lead owns end-to-end acceptance and reports evidence back to Roadmap & Decisions. Supporting chats return the named deliverables to the lead. The lead closes the step before handing off to the next one. Record any evidence still owed at 2.10 explicitly. This roadmap alone authorises no code changes, commits, pushes or deployments.
 
+This section is the single home for current status, ownership, dependencies and next handoff. Track implementation, test verification and GitHub push separately. Link detailed contracts and check results from the appropriate verification record, tied to a tested commit or exact diff; retain the historical snapshots below and identify their revision rather than presenting them as current evidence. Each task has one accountable lead; involve supporting chats for named deliverables or independent reviews, without removing required database, security, CI or release checks.
+
 | Step and objective | Lead chat | Supporting chat and handoff | Depends on | Completion criteria |
 |---|---|---|---|---|
 | **2.0 Git & project safety.** Protect existing work and establish version history. | Roadmap & Decisions | — | Existing checkout and owner-approved Git scope | Recoverable baseline commit, identifiable branch and remote, existing work accounted for, and evidence of what reached GitHub. |
@@ -929,13 +954,14 @@ Tasks **2.0–2.8 are complete for their original scopes**. Tasks **002.9A.1–0
 | 2.9A.1 | Complete at `a332cbf`. School writer role is checked before history lookup. Read-only users retain authorised student detail access without history. | Independent isolation review found no blocker. 115 PostgreSQL and 111 SQLite tests passed, with four PostgreSQL-only skips on SQLite. | Published on GitHub `main`; included in the passing 9A.2 workflow. |
 | 2.9A.2 | Complete at `be2d65e`. Versioned reasoned reactivation, status-preserving archive, unchanged no-op saves, and scoped status/archive controls. Migration adds a nullable reactivation reason to audit events; existing history/detail responses stay unchanged. Reversing the migration would discard recorded reasons. | Handoffs report 127 PostgreSQL, 123 SQLite (four PostgreSQL-only skips), and 57 frontend tests passed; Ruff, Django, migration drift, typecheck and build passed. Independent PostgreSQL upgrade, rollback and contention review and isolation review cleared. Chrome/axe covered tested lifecycle views. Manual screen reader, additional browsers and PostgreSQL diagnostic-log checks unverified. | Published on GitHub `main`. Both jobs passed in [GitHub Actions](https://github.com/bamswag/School-Admin/actions/runs/46655672383) at `be2d65e`; backend log records 127 PostgreSQL tests passed. |
 | 2.9A.3 | Implemented at `c287c26`. Encrypted student/contact before-and-after events, separately recorded history reads, own-school writer history UI and PostgreSQL append-only guards. Migration 0005 is forward-only and requires old writer fencing and a dedicated keyring. | CI & Release Verification independently recorded 137 PostgreSQL and 132 SQLite passes, with five PostgreSQL-only skips, plus clean migration, Django, drift, Ruff and dependency checks. Frontend 67 tests, typecheck and build passed. Independent security and database reviews cleared the candidate; Chrome verified paging, access revocation and simultaneous reads, with zero axe violations on tested screens. PostgreSQL failure injection on the revised view, manual screen reader and other browsers remain unverified. Live retention, key custody and recovery remain gated. | Published on GitHub `main` at `c287c26`. Both jobs passed in [GitHub Actions](https://github.com/bamswag/School-Admin/actions/runs/46794434525) at `c287c26`. |
-| 2.9B | Planned. Archived discovery exists; restoration is absent. | Pending. | Not started. |
-| 2.9C | Planned. Separate student deletion/recovery absent. | Pending. | Not started. |
+| 2.9B | Local implementation and task acceptance closed at `06d1395`: own-school writers can discover and restore archived records with a selected status, preserved ID and contacts, version protection and atomic protected audit. | Independent regression, database and security checks passed with stated limitations; see [revision-specific evidence](docs/backend-api-verification.md#archive-restoration-verification-0029b). Frontend revocation during restore, manual screen reader and other browsers remain unverified and must be considered at 2.10. | Local commit `06d1395`; not pushed. GitHub CI unverified and remains release evidence due at 2.10. |
+| 2.9C | In progress: the school-writer recoverable deletion/recovery path is committed locally at `601d14d`; the separate privileged platform path remains gated and full 9C is not complete. Forward-only migration 0006 requires old reader/writer fencing. A loaded recovery row may remain visible after expiry until reload; the server rejects expired restoration. | CI & Release Verification independently reports PostgreSQL 150, SQLite 145 (five PostgreSQL-only skips), frontend 83, Ruff, Django, drift, typecheck and build passing on exact commit `601d14df70602389c0d869f7ad794dbd98414cf1`. Database & Migrations verified populated migration, rollback, expiry boundaries and several lock races; reverse-order races and mixed-version failover remain unverified. Security reviewed the school path. Frontend & UX reports synthetic Chrome/keyboard recovery, school-switch and expiry checks and zero axe violations on tested views at 360px. Browser revocation/expiry and delayed restore, manual screen reader, other browsers, privileged-path and release verification remain open. | School-path commit `601d14d` is local; not pushed. GitHub CI unverified. |
 | 2.10 | Pending. CI workflow and Compose configuration exist. Final evidence and docs closeout pending. | Final PostgreSQL, CI, security, browser and accessibility evidence unverified. | CI configuration on GitHub `main`. No verified final release revision. |
 
 #### Next handoff and owner decisions
 
-- **Next handoff: Roadmap & Decisions.** Record remaining 002.9A.3 release evidence and confirm authorisation and prerequisites for 002.9B before implementation.
+- **Next handoff: Roadmap & Decisions.** Resolve or obtain the outstanding MFA and legal-hold decisions for the separately designed privileged path; Backend & API and Security & Tenant Isolation must then complete implementation and independent review before activation. The school-writer checkpoint has independent verification as recorded below. Preserve the 2.9B unverified items and GitHub publication/CI status separately for 2.10. The 002.9A.3 revised-view PostgreSQL failure-injection rerun remains independently unverified. Full 9C remains open until its acceptance criteria are met.
+- **Privileged-path decisions outstanding:** Security's design review identifies MFA factor, enrolment/recovery, assurance lifetime and revocation, plus authoritative legal-hold ownership, prohibited actions and outage/concurrency handling as unresolved. No platform deletion implementation or test has been performed. Legal/privacy and contractual approvals remain separate live gates.
 - **2.8 removal decision.** The owner approved a 48-hour undo for emergency contacts if an active slot is free. If another contact is already primary, the restored contact returns as regular. Physical deletion requires a separately approved retention policy. See the [decision log](docs/decision-log.md#emergency-contact-removal-0028).
 - **2.9 history decisions resolved:** AD-01 denies all edit history to read-only staff. AD-10 requires full protected values and unchanged semantics for no-op student writes. Unresolved deployment and stakeholder choices remain in §23 and §27.
 
@@ -980,6 +1006,34 @@ Status: Proposed / Owner approved / Stakeholder required / Implemented and verif
 - 'Task 002 complete' does not prove every additional A–O requirement exists; inspect code.
 - 'Four-hour recovery' does not prevent losing changes since the last daily backup.
 
+### 24.6 Task brief and handoff templates
+
+Roadmap & Decisions gives the lead a short starting pack, based on the current roadmap and a verified Git baseline. Include links rather than repeating project history:
+
+```text
+Task ID and objective:
+Lead chat; supporting chats and their specific deliverables or reviews:
+Starting branch and commit (and relevant existing diff):
+Prerequisites and evidence they are met:
+Applicable requirement IDs/sections, approved decisions, contracts and gates (links):
+Acceptance criteria:
+Exclusions:
+Unresolved decisions or blockers:
+```
+
+Tailor each handoff to its recipient and share with the lead and Roadmap & Decisions. Link the verification record instead of copying full logs or the conversation; retain logs and exact file hashes where needed to diagnose or identify the reviewed snapshot.
+
+```text
+Task ID; recipient and next lead:
+Change and relevant API, schema, UI or security contract:
+Tested commit or exact diff; implementation and GitHub push status:
+Checks, outcomes and evidence links (including independent reviews):
+Unverified items and blockers:
+Next assignment and prerequisites:
+```
+
+Keep related fixes in the task chat. For a substantially different task, use a fresh brief and current Git baseline; do not carry forward old evidence as proof for a different revision without establishing that it applies.
+
 ---
 
 ## 25. Verified research sources and verification caveats
@@ -1009,10 +1063,12 @@ Originally checked **18 November 2026** (sources are carried forward, **not reve
 
 ## 26. Latest consistency audit and completion state
 
+This is a historical document-consistency checklist, not independent proof of implementation or test results. Later decisions and checkpoint evidence are in the decision register and [§24.3](#243-task-002-completion-roadmap).
+
 | Required fact | Status in this revised plan |
 |---|---|
 | Exactly four schools plus separate BHA oversight organisation | CONSISTENT |
-| Only student record management; no training/course/attendance/qualification/student accounts | CONSISTENT |
+| Student-record MVP excludes courses, enrolments and analytics; these are separately approved future scope | See [future scope decision](School%20Admin%20Project%20Decisions.md#owner-future-scope-decision--2-december-2026); no development authorisation |
 | Task 002 in progress; Task 003 deliberately on hold | Current implementation, verification and GitHub evidence in §24.3 |
 | One website/DB and one current fictional-data development environment | CONSISTENT |
 | Institutional SSO eventual, demo login now, admin MFA and 1-hour inactivity | CONSISTENT |
@@ -1028,7 +1084,7 @@ Originally checked **18 November 2026** (sources are carried forward, **not reve
 | Permanent nonreused school-prefixed IDs and imported new IDs | CONSISTENT |
 | Daily encrypted backups retained 30 days, 4h RTO target, ~24h potential RPO | CONSISTENT; target **not independently tested** |
 | School-specific real fields, legal retention, contracts, hosting, IdP data and BHA system | EXTERNAL STAKEHOLDER DECISIONS STILL OPEN |
-| No invented implementation/test results | CONSISTENT |
+| Implementation and test claims | Check the cited revision and evidence in [§24.3](#243-task-002-completion-roadmap); this checklist does not independently verify every claim. |
 
 **Final instruction:** This is an updated **planning and requirements reference**, not an instruction to implement Task 003. The repository must be inspected and any future changes separately authorised. All current development data must remain fictional.
 
@@ -1044,7 +1100,7 @@ These gates supplement the Task 002 checkpoint at §24.3. None is passed end to 
 
 **Journey:** Applicant opens a school-specific public link, gives a required email and submits without an account. Applicant uses an expiring email link to correct the pending submission. The queue validates data and flags duplicates. Staff reject, request correction or approve exactly once. Approval atomically issues the school number and creates record, person and audit. Staff search/view/edit, switch table/card, manage and recover contacts, change status and reactivate with reason, archive/unarchive, recover a deleted record within 48 hours preserving prior state, and inspect protected audit. Read-only users can neither write nor read any edit history.
 
-**Pass:** Prove account-free submission, school isolation, writer/read-only distinctions, duplicate flags without merge, idempotent approval, permanent ID, field validation, independent contact edits and stale rejection. Rehearse archives, student and contact recovery at their separate boundaries, retained relationships, audit and accessible browser interaction. **Fail:** cross-school access, unauthorised action, double approval, overwritten edits, lost data or an unverified required journey. **Baseline:** sign-in and direct creation/edit/contact flows exist; public workflow, protected history, archive restore and student recovery incomplete.
+**Pass:** Prove account-free submission, school isolation, writer/read-only distinctions, duplicate flags without merge, idempotent approval, permanent ID, field validation, independent contact edits and stale rejection. Rehearse archives, student and contact recovery at their separate boundaries, retained relationships, audit and accessible browser interaction. **Fail:** cross-school access, unauthorised action, double approval, overwritten edits, lost data or an unverified required journey. **Baseline:** protected history and archive restoration have since been implemented; public workflow and student deletion recovery remain incomplete. Gate 1 remains open; see [§24.3](#243-task-002-completion-roadmap) for checkpoint evidence.
 
 ### Gate 2 — Data Governance & BHA Verification
 
@@ -1104,14 +1160,14 @@ For new or changed requirements, the decision register supplies source and prece
 
 | Source / requirement | Priority and present state | Next proof and unresolved boundary |
 |---|---|---|
-| AD-01 / STU-10 | Immediate; baseline permits reader history | 9A.1 both writer roles, reader denial and scoped disclosure. |
+| AD-01 / STU-10 | Writer-only history gate implemented in 9A.1; see [§24.3](#243-task-002-completion-roadmap). | Maintain both writer roles, reader denial and scoped disclosure at later gates. |
 | AD-02 / NFR-03 | Task 002 closeout; opt-in works, legacy remains | 2.10-P consumer inventory and approved cutover, cap and counts. External reliance unverified. |
 | AD-03/04 / ID-01/02 | Evaluation/production critical; no active matching engine | Gate 2 independent evidence, abstention, purpose isolation, revocation, approved sources, legal and operations. |
 | AD-05 / STU-02/03 | Task 002 integrity; profile versions exist, contact precondition missing | 2.10-C PostgreSQL disjoint/overlap/lifecycle tests and scoped UX. Exact precondition design pending. |
-| AD-06/07 / STU-05/06 | Task 002 lifecycle; both recovery implementations pending | 9B/9C populated records, same ID, role/BHA denial and state/race tests. Erasure policy remains gated. |
+| AD-06/07 / STU-05/06 | Archive restoration implemented locally at `06d1395`; student deletion recovery pending. | See [§24.3](#243-task-002-completion-roadmap) for 9B evidence; 9C needs populated-record, same-ID, role/BHA denial and state/race tests. Erasure policy remains gated. |
 | AD-08 / OPS-02 | Release and production critical; forward-only constraints already documented | 2.10 rehearsal; Gate 3 drain, backup, integrity and recovery measurements. |
 | AD-09 / BHA-03/04 | Evaluation/production; no export monitor | Gate 2 threshold boundaries, 24h per principal, overlap and alerts. Detection policy pending. |
-| AD-10 / STU-10 | Task 002 integrity; metadata only and no-op gap observed | 9A.2/3 PostgreSQL rollback and no-op, value access, tamper evidence and retention design. Live retention/holds unapproved. |
+| AD-10 / STU-10 | Protected history and student no-op handling implemented in 9A.2/3; see [§24.3](#243-task-002-completion-roadmap). | Preserve value access, rollback and tamper controls; contact no-op work is 2.10-C. Live retention/holds unapproved. |
 
 | Risk / likelihood or uncertainty | Severity and impact | Existing control → missing control and owner/task | Evidence and release blocker |
 |---|---|---|---|
@@ -1119,12 +1175,12 @@ For new or changed requirements, the decision register supplies source and prece
 | Wrong auto-link; likelihood unmeasured | Critical, wrong-person disclosure | No matcher → approved proof, abstention, correction; Backend & API, Gate 2 | Synthetic false-match corpus and independent review; weak-proof link blocks activation. |
 | Inadequate evidence sources; unknown | High, unsafe automation | Live matching gated → approved authoritative/legal sources; Roadmap & Decisions, Gate 2 | Governance approval and provenance tests; missing approval blocks live. |
 | Broad platform privileges; planned | Critical, cross-school PII | No general pathway delivered → separate MFA/audit/contracts; Security & Tenant Isolation, Gate 3 | Privileged access tests and approval; unaudited access blocks live. |
-| History leakage; verified metadata gap | High, actor and edit details disclosed | Scoped records → writer-only and indirect controls; Backend & API, 9A.1 | Existing role path inspected; failure blocks richer history and release. |
-| Audit tampering/retention; controls partial | High, unreliable or over-retained evidence | Metadata events → independent access/tamper and hold controls; Security & Tenant Isolation, 9A.3/Gate 3 | Transaction and protection tests required; missing integrity blocks audit release. |
+| History leakage; earlier metadata gap addressed | High, actor and edit details disclosed | Writer-only history gate in 9A.1 → retain indirect controls; Backend & API and Security & Tenant Isolation, 2.10 | See [§24.3](#243-task-002-completion-roadmap); access failure blocks release. |
+| Audit tampering/retention; controls partial | High, unreliable or over-retained evidence | Protected history and database guards in 9A.3 → live custody, retention and hold controls; Security & Tenant Isolation, Gate 3 | See [§24.3](#243-task-002-completion-roadmap) for tests and limitations; missing required integrity blocks release. |
 | Unbounded list; verified legacy path, scale unknown | High at scale, resource exhaustion | Opt-in compact pages → migration to mandatory; Backend & API, 2.10-P | Scoped paging passes at 2.5; large dataset evidence and compatibility sign-off pending. |
 | Concurrent overwrite; contact precondition absent | High, lost edits | Student version and lifecycle locks → conflict boundary; Backend & API, 2.10-C | Existing profile lock checks; same-information overwrite blocks release. |
 | Number collision/reuse; low evidence of failure at baseline | High, identity ambiguity | Per-school constraint/counter → populated rehearsal on each affected migration; Database & Migrations, 2.10 | Concurrent creation verified at 2.6; duplicate or reissue blocks release. |
-| Invalid archive/delete transitions; unbuilt restores | High, hidden or lost record | Separate archive → explicit deletion/recovery state and race handling; Backend & API, 9B/9C | PostgreSQL lifecycle and boundary tests pending; bad transitions block release. |
+| Invalid archive/delete transitions; deletion recovery unbuilt | High, hidden or lost record | Archive restore implemented at `06d1395` → separate deletion/recovery state and race handling; Backend & API, 9C | See [§24.3](#243-task-002-completion-roadmap) for 9B PostgreSQL evidence; 9C tests remain pending. Bad transitions block release. |
 | Old binaries expose removed data; known incompatibility | Critical, suppressed records visible | Documented retirement → enforce writer fence/version matrix; CI & Release Verification, 2.10/Gate 3 | 2.8 upgrade reviewed; old reader/writer still serving blocks enablement. |
 | Unauthorised BHA disclosure; live agreements absent | Critical, confidential student data | No live sharing → purpose grants and revocation; Security & Tenant Isolation, Gate 2 | Negative field/operation tests and approval required; any leak blocks live. |
 | Export abuse; unmeasured | High, excess collection | Per-export rule planned → cumulative detection, rate limits, grant checks; Backend & API, Gate 2 | 149/150 and repeated retrieval tests required; bypass blocks BHA release. |
@@ -1134,7 +1190,7 @@ For new or changed requirements, the decision register supplies source and prece
 | Adoption delay; no prospective commitment verified | High commercial | Synthetic demo → interviews and a paid-pilot/support hypothesis; Roadmap & Decisions, evaluation | No institution endorsement or pilot claim without evidence. |
 | Solo operational capacity; unmeasured | High, missed recovery or incidents | Small releases → staffing/support plan and drills; CI & Release Verification, Gate 3 | Support ownership and measured drills required before commitments. |
 | Internal operator logs conflict with disclosure duties; acceptance unknown | Critical for live, contractual or oversight failure | Restricted design → independent auditor, controlled compulsory disclosure and transparency review; Roadmap & Decisions, Gate 3 | School/legal acceptance and separate projection tests required before live. |
-| Reactivation or exact-state recovery fails; tested baseline rejects reactivation | High, wrong lifecycle and visibility | Versioned archive → reasoned reactivation and preserved deletion snapshot; Backend & API, 9A.2/9C and Gate 1 | Test both reactivation paths and archived → deleted → restored archived, expiry/hold and race tests block release. |
+| Reactivation or exact-state recovery fails | High, wrong lifecycle and visibility | Reasoned reactivation implemented in 9A.2 → preserved deletion snapshot in 9C; Backend & API and Gate 1 | See [§24.3](#243-task-002-completion-roadmap) for reactivation evidence; archived → deleted → restored archived, expiry/hold and race tests remain required. |
 | Correction link impersonation/replay or undeliverable email; design unbuilt | High, illicit access or missing application | Synthetic prototype boundary → scoped revocable token, safe reissue, delivery failure handling and age-aware policy; Backend & API, intake/Gate 1 | E2E replay/expiry/approval cutoff and failed delivery checks required. |
 | Import corruption or incomplete historical records; formats unknown | High, misleading records | Planned preview/atomic row processing → institution validation and idempotency; Backend & API, IMP-01/evaluation | Test known/unknown formats, duplicates and partial failure against authorised samples before import rollout. |
 

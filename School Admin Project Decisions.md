@@ -3,7 +3,7 @@
 
 **Document ID:** HSRMS-DISCOVERY-002  
 **Version:** 2.3\
-**Updated:** 30 November 2026\
+**Updated:** 2 December 2026\
 **Status:** Product-owner decisions recorded; stakeholder/legal confirmation still pending  
 **Companion document:** `School Admin Project Master Plan.md`  
 **Implementation instruction:** **Task 003 is ON HOLD. Do not implement it merely because these documents have been updated.**
@@ -253,6 +253,22 @@
 
 ---
 
+## Owner future-scope decision — 2 December 2026
+
+The owner approved **Courses, Student Enrolments and Student Retention & Performance Analytics as future scope**, separate from the current student-record MVP. This does not authorise implementation, task scheduling, changes to current roadmap priorities or Task 003. Preserve the [future analytics specification](docs/proposed-student-retention-analytics.md): latest-known employment Industry Retention Rate, Course Completion Rate, Withdrawal Rate, no separate Graduate Retention metric, no initial over-time trend charts, and surveys as information-collection checkpoints with staff-managed sending and follow-ups. Graduate counting, conflicting employment information, survey handling, retention, small-group privacy, exports and accuracy remain open for validation.
+
+The owner intends that read-only staff may eventually download individual student records they are authorised to view without editing them. This conflicts with the current export policy and is an **explicit proposal, not an approved implementation change**. Security and privacy implications and the interaction with small-group controls require review; retain existing permissions unless a subsequent decision authorises a change. No BHA access is implied by the future module.
+
+### Future course and enrolment planning — AN-01 / AN-02
+
+The owner instructed that supplied planning decisions be recorded for agents. [AN-01](docs/future-an-01-course-intakes.md) retains school-owned courses and internal intakes; [AN-02 Rounds 1–6](docs/future-an-02-enrolment-progress.md) specify ordinary student-record entry and backend-managed intake matching. The [later Rounds A/B and AN-02 Rounds 7–9](docs/future-an-planning-rounds-a-b-7-9.md) approve a dedicated Courses & Intakes administration page, superseding the earlier prohibition; confirm provisional grouping, rename/cancellation rules, latest-outcome withdrawal reporting and table/bulk decisions; and resolve Round 9 Question 3 as Option A. Actual start suggests a year, while the selected intake determines final grouping and retains its own start-based year. AN-02 owns enrolment detail and verification; AN-05 owns detailed analytics calculations and verification. Preserve unresolved questions in the records; no development, task scheduling, MVP change or Task 003 is authorised.
+
+**Confirmed / resolved cancellation label:** When an institution cancels an intake before a particular student actually starts, eligible students receive **Intake Cancelled (Not Started)** and are excluded from started-enrolment denominators. This is distinct from a pending Not Started enrolment, individual Cancelled Before Start, Withdrawn, Transferred and Course Cancelled after starting. Staff preview and confirm the cancellation; preserve completed, withdrawn and transferred outcomes, audit changes and prior values, and review resumptions on reopening without automatically making everyone Active. AN-05 owns detailed reporting definitions.
+
+## Owner working-process decision — 2 December 2026
+
+The owner authorised replacing the former instruction to read the complete master plan before every repository change with the mandatory, task-specific reading process in [master plan §0.4](<School Admin Project Master Plan.md#04-project-wide-safety-and-task-reading>) and [AGENTS.md](AGENTS.md). The full master plan and this decision history remain authoritative; agents expand reading for affected areas and unresolved concerns, and stop affected work for owner resolution when requirements conflict or cannot be established. Explicit task audits, independent reviews and release gates remain required. This changes the working process only; product scope, safety rules and the Task 003 hold are unchanged. The [brief and handoff templates](<School Admin Project Master Plan.md#246-task-brief-and-handoff-templates>) and [navigation index](<School Admin Project Master Plan.md#05-document-navigation>) support this decision. Current status remains in [§24.3](<School Admin Project Master Plan.md#243-task-002-completion-roadmap>), with detailed evidence in linked verification records.
+
 ## Owner planning decisions — 26 November 2026
 
 The owner established six existing project chats and assigned their responsibilities:
@@ -350,7 +366,7 @@ The consolidation received on 30 November 2026 reaffirms Round 1 (the existing A
 ## Fixed boundaries (unchanged)
 
 - Exactly four prospective educational tenants: **BRS, SRA, NHC and The National Stud**. **BHA is an oversight/authorised consumer**, never a school tenant.
-- Student record management only. No training statistics, courses/timetables, attendance, assessments, qualifications, placements, finance, student accounts, first-version documents, or uncontrolled external integrations.
+- Current MVP is student record management only. No courses, enrolments or analytics in current work; those three are separately approved future scope only under the owner decision above. No timetables, attendance, assessments, qualifications, placements, finance, student accounts, first-version documents, or uncontrolled external integrations are authorised by that future-scope approval.
 - Independent institution records; BHA identity linking does not change school ownership and school staff must not gain other institutions' records.
 - Development/test data fictional; no real student PII without formal approval, legal arrangements, privacy review and security controls.
 - System is not currently contracted to the schools or BHA; do not claim that it is.

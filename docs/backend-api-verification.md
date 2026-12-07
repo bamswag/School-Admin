@@ -1,6 +1,6 @@
 # Backend API inventory and verification
 
-This record covers the institution API checkpoint `a822b7c` (002.2D), the demo authentication checkpoint `c78c81a` (002.3), and student listing checkpoint `6e112e8` (002.5). See the [master plan roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for current task, GitHub, and release status.
+This record includes historical API checkpoints and the locally tested 002.9B restoration contract at `06d1395`. As checked on 2 December 2026, that commit was not on GitHub `main`; the working-tree contract is not evidence of remote availability or production readiness. See the [master plan roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for current task, GitHub, and release status.
 
 ## Demo session API
 

@@ -4,8 +4,11 @@ Synthetic-data, non-production prototype for the four prospective education tena
 
 ## What is in the prototype
 
+This working-tree overview includes archive restoration from local commit `06d1395`, which is not on GitHub `main` at the 2 December 2026 check. See [§24.3](<School Admin Project Master Plan.md#243-task-002-completion-roadmap>) for separate implementation, test and publication status. The prototype is not approved for production or real personal data.
+
 - Django 5.2/DRF backend with custom users, organisations, memberships, unverified persons, and minimal student records.
-- Tenant-scoped student list, search, detail, create, edit, archive, history, and emergency-contact add/edit API. The backend enforces institution roles, validates writes, and rejects stale edits.
+- Tenant-scoped student list, search, detail, create, edit, archive and archive restoration, plus emergency-contact management. The backend enforces institution roles, validates writes, and rejects stale edits.
+- Protected student and contact change history for own-school writers, with encrypted before/after values for supported changes and separately recorded history reads. Older events may not contain values.
 - Demo session login and logout, CSRF protection, active membership checks, and a 60-minute idle timeout.
 - Idempotent synthetic seed command for BRS, SRA, NHC, The National Stud, BHA, demo role accounts, and one fictional student per school.
 - React demo sign-in, protected dashboard, institution switching, and sign-out.
@@ -23,7 +26,7 @@ The [Task 002 roadmap in the master plan](<School Admin Project Master Plan.md#2
 - **Security & Tenant Isolation** reviews tenant, role and field boundaries.
 - **CI & Release Verification** owns CI, Docker and release evidence.
 
-Before starting, read [AGENTS.md](AGENTS.md), the [master plan](<School Admin Project Master Plan.md>) and the [decision register](<School Admin Project Decisions.md>). Use the lead chat and prerequisites named in the roadmap. Task 003 remains on hold.
+Before changing the repository, follow [AGENTS.md](AGENTS.md): read the [project-wide safety rules](<School Admin Project Master Plan.md#04-project-wide-safety-and-task-reading>), current roadmap entry and next handoff, and the requirements, [approved decisions](<School Admin Project Decisions.md>), contracts and gates relevant to your task. Expand reading for affected areas or uncertainty; use this README for setup when needed. The [documentation index](<School Admin Project Master Plan.md#05-document-navigation>) links to the full authoritative references, task briefs and handoffs. Use the named lead and verify prerequisites. Task 003 remains on hold.
 
 ## Local setup
 
@@ -78,7 +81,7 @@ restores the server session and selects the first authorised institution.
 Open **Students** to search and page through records for the selected school.
 The list is at `/app/students` and read-only details are at `/app/students/:id`.
 Authorised staff can create, edit and manage emergency contacts from the Students area.
-The status, student archive/deletion recovery and protected-history milestones are tracked in the roadmap.
+Authorised writers can find archived students and restore them with a chosen status. Student deletion and its recovery remain planned; consult the roadmap for checkpoint and verification status.
 Use only the synthetic accounts from `seed_demo` and the password you set locally.
 
 ## Checks
