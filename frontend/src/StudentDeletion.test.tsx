@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -17,6 +17,51 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it("refreshes the recovery list when a displayed record reaches its deadline", async () => {
+  window.history.replaceState(null, "", "/app/students/deleted");
+  const removed = { ...student, deleted_at: new Date().toISOString(), restore_until: new Date(Date.now() + 500).toISOString() };
+  fetchMock.mockResolvedValueOnce(session())
+    .mockResolvedValueOnce(Response.json({ count: 1, next: null, previous: null, results: [removed] }))
+    .mockResolvedValueOnce(Response.json({ count: 0, next: null, previous: null, results: [] }));
+  render(<App />);
+  await screen.findByRole("button", { name: "Restore Avery Example" });
+  await waitFor(() => expect(screen.queryByText("Avery Example")).toBeNull(), { timeout: 2000 });
+  await screen.findByText("No students are available to restore.");
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
+it("revalidates a deadline crossed while the page was backgrounded", async () => {
+  window.history.replaceState(null, "", "/app/students/deleted");
+  const start = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+  const removed = { ...student, restore_until: new Date(start + 60_000).toISOString() };
+  fetchMock.mockResolvedValueOnce(session())
+    .mockResolvedValueOnce(Response.json({ count: 1, next: null, previous: null, results: [removed] }))
+    .mockResolvedValueOnce(Response.json({ count: 0, next: null, previous: null, results: [] }));
+  render(<App />);
+  const restore = await screen.findByRole("button", { name: "Restore Avery Example" });
+  restore.focus();
+  clock.mockReturnValue(start + 60_001);
+  fireEvent.focus(window);
+  await screen.findByText("No students are available to restore.");
+  expect(screen.queryByText("Avery Example")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Deleted students" }));
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
+it("does not repeatedly refresh when the device clock is ahead of the server", async () => {
+  window.history.replaceState(null, "", "/app/students/deleted");
+  const removed = { ...student, restore_until: new Date(Date.now() - 1000).toISOString() };
+  fetchMock.mockResolvedValueOnce(session())
+    .mockResolvedValueOnce(Response.json({ count: 1, next: null, previous: null, results: [removed] }));
+  render(<App />);
+  await screen.findByText(/Some recovery deadlines have passed/);
+  fireEvent.focus(window);
+  fireEvent(document, new Event("visibilitychange"));
+  expect(screen.queryByText("Avery Example")).toBeNull();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
 
 it.each([null, "2026-01-01T12:00:00Z"])("requires confirmation and sends scoped version for archived=%s", async archived_at => {
   const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
@@ -74,7 +119,7 @@ it("discards a delayed deletion response on school switch", async () => {
 
 it("discovers and restores a deleted student using the separate scoped endpoint", async () => {
   window.history.replaceState(null, "", "/app/students/deleted");
-  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2026-12-06T12:00:00Z" };
+  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2099-12-06T12:00:00Z" };
   vi.spyOn(window, "confirm").mockReturnValue(true);
   fetchMock.mockResolvedValueOnce(session())
     .mockResolvedValueOnce(Response.json({ count: 1, next: null, previous: null, results: [removed] }))
@@ -92,7 +137,7 @@ it("discovers and restores a deleted student using the separate scoped endpoint"
 
 it("requires a reload after a deleted record becomes unavailable", async () => {
   window.history.replaceState(null, "", "/app/students/deleted");
-  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2026-12-06T12:00:00Z" };
+  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2099-12-06T12:00:00Z" };
   vi.spyOn(window, "confirm").mockReturnValue(true);
   fetchMock.mockResolvedValueOnce(session())
     .mockResolvedValueOnce(Response.json({ count: 1, next: null, previous: null, results: [removed] }))
@@ -106,7 +151,7 @@ it("requires a reload after a deleted record becomes unavailable", async () => {
 
 it("clears the deleted list when restoration detects an expired session", async () => {
   window.history.replaceState(null, "", "/app/students/deleted");
-  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2026-12-06T12:00:00Z" };
+  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2099-12-06T12:00:00Z" };
   vi.spyOn(window, "confirm").mockReturnValue(true);
   fetchMock.mockResolvedValueOnce(session())
     .mockResolvedValueOnce(Response.json({ count: 1, next: null, previous: null, results: [removed] }))
@@ -121,7 +166,7 @@ it("clears the deleted list when restoration detects an expired session", async 
 
 it("clears the deleted list when a page request discovers membership revocation", async () => {
   window.history.replaceState(null, "", "/app/students/deleted");
-  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2026-12-06T12:00:00Z" };
+  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2099-12-06T12:00:00Z" };
   const current = await session().json();
   fetchMock.mockResolvedValueOnce(session())
     .mockResolvedValueOnce(Response.json({ count: 26, next: "?page=2", previous: null, results: [removed] }))
@@ -138,7 +183,7 @@ it("clears the deleted list when a page request discovers membership revocation"
 it("ignores a delayed deleted-list response after switching schools", async () => {
   window.history.replaceState(null, "", "/app/students/deleted");
   let finish!: (response: Response) => void;
-  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2026-12-06T12:00:00Z" };
+  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2099-12-06T12:00:00Z" };
   fetchMock.mockResolvedValueOnce(session()).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
     .mockResolvedValueOnce(session())
     .mockResolvedValueOnce(Response.json({ count: 0, next: null, previous: null, results: [] }));
@@ -154,7 +199,7 @@ it("ignores a delayed deleted-list response after switching schools", async () =
 it("ignores a delayed restore response after switching schools", async () => {
   window.history.replaceState(null, "", "/app/students/deleted");
   let finish!: (response: Response) => void;
-  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2026-12-06T12:00:00Z" };
+  const removed = { ...student, deleted_at: "2026-12-04T12:00:00Z", restore_until: "2099-12-06T12:00:00Z" };
   vi.spyOn(window, "confirm").mockReturnValue(true);
   fetchMock.mockResolvedValueOnce(session())
     .mockResolvedValueOnce(Response.json({ count: 1, next: null, previous: null, results: [removed] }))
