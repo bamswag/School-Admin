@@ -12,7 +12,7 @@ Archive restoration and school-staff deletion/recovery are present in the workin
 - Demo session login and logout, CSRF protection, active membership checks, and a 60-minute idle timeout.
 - Idempotent synthetic seed command for BRS, SRA, NHC, The National Stud, BHA, demo role accounts, and one fictional student per school.
 - React demo sign-in, protected dashboard, institution switching, and sign-out.
-- Searchable student table and details, staff creation with permanent school IDs, versioned edit forms, and 48-hour emergency-contact recovery. The table uses opt-in server pagination with a default of 25 and cap of 50 in the current API.
+- Searchable student table and details, staff creation with permanent school IDs, versioned edit forms, and 48-hour emergency-contact recovery. The student list uses server pagination with a default of 25 and a choice of 25 or 50 per page.
 - Local PostgreSQL Compose service and CI checks.
 
 ## Project roadmap and chats
@@ -52,7 +52,7 @@ Run the backend:
 ```
 
 Student routes require a valid session plus an `X-Organisation-Code` header matching an active institution membership. See the [backend API inventory](docs/backend-api-verification.md#institution-api) for routes, roles, and write errors.
-The frontend uses the [paginated listing contract](docs/backend-api-verification.md#student-listing-pagination-0025). API callers that omit both `page` and `page_size` still receive the legacy list.
+The frontend uses the [paginated listing contract](docs/backend-api-verification.md#student-listing-pagination-0025). Omitting `page` and `page_size` returns the first page of 25 compact rows.
 
 The demo session API uses server-side sessions with a 60-minute idle timeout.
 

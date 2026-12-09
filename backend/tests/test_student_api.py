@@ -12,7 +12,7 @@ def test_list_contains_only_active_tenant_records(brs_client, school_data):
     response = brs_client.get("/api/v1/students/")
 
     assert response.status_code == 200
-    assert [item["id"] for item in response.json()] == [str(brs_record.id)]
+    assert [item["id"] for item in response.json()["results"]] == [str(brs_record.id)]
     assert str(sra_record.id) not in response.content.decode()
 
 

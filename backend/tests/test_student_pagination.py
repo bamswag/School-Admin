@@ -11,7 +11,7 @@ STUDENTS = "/api/v1/students/"
 ROW_FIELDS = {"id", "student_number", "legal_first_name", "legal_middle_names", "legal_last_name", "status"}
 
 
-def test_default_and_capped_page_sizes_preserve_stable_order(brs_client, school_data):
+def test_default_and_selected_page_sizes_preserve_stable_order(brs_client, school_data):
     brs, _, _, own, _ = school_data
     records = StudentRecord.objects.bulk_create(
         StudentRecord(
@@ -41,9 +41,19 @@ def test_default_and_capped_page_sizes_preserve_stable_order(brs_client, school_
         ids.extend(row["id"] for row in page["results"])
     assert ids == expected
 
-    capped = brs_client.get(STUDENTS, {"page_size": 500}).json()
-    assert capped["count"] == len(expected)
-    assert [row["id"] for row in capped["results"]] == expected[:50]
+    default = brs_client.get(STUDENTS).json()
+    assert default["count"] == len(expected)
+    assert [row["id"] for row in default["results"]] == expected[:25]
+    selected = brs_client.get(STUDENTS, {"page_size": 50}).json()
+    assert selected["count"] == len(expected)
+    assert [row["id"] for row in selected["results"]] == expected[:50]
+
+
+@pytest.mark.parametrize("value", ["1", "24", "26", "49", "51", "500"])
+def test_unsupported_page_sizes_return_field_error(brs_client, value):
+    response = brs_client.get(STUDENTS, {"page_size": value})
+    assert response.status_code == 400
+    assert set(response.json()) == {"page_size"}
 
 
 @pytest.mark.parametrize("parameter", ["page", "page_size"])
@@ -62,12 +72,12 @@ def test_empty_first_page_and_out_of_range_page(brs_client):
     assert brs_client.get(STUDENTS, {**query, "page": 2}).status_code == 404
 
 
-def test_pagination_preserves_legacy_and_applies_school_search_status_and_archive_filters(brs_client, school_data):
+def test_pagination_applies_school_search_status_and_archive_filters(brs_client, school_data):
     brs, _, _, own, foreign = school_data
-    legacy = brs_client.get(STUDENTS).json()
-    assert [row["id"] for row in legacy] == [str(own.pk)]
-    assert "emergency_contacts" in legacy[0]
-    assert brs_client.get(f"{STUDENTS}{own.pk}/").json() == legacy[0]
+    rows = brs_client.get(STUDENTS).json()["results"]
+    assert [row["id"] for row in rows] == [str(own.pk)]
+    assert set(rows[0]) == ROW_FIELDS
+    assert "emergency_contacts" in brs_client.get(f"{STUDENTS}{own.pk}/").json()
 
     StudentRecord.objects.filter(pk__in=(own.pk, foreign.pk)).update(email="shared-marker@example.invalid")
     archived = StudentRecord.objects.create(
@@ -81,7 +91,7 @@ def test_pagination_preserves_legacy_and_applies_school_search_status_and_archiv
         archived_at=timezone.now(),
         email="shared-marker@example.invalid",
     )
-    search = {"q": "SHARED-MARKER", "page": 1, "page_size": 1}
+    search = {"q": "SHARED-MARKER", "page": 1, "page_size": 25}
     page = brs_client.get(STUDENTS, search).json()
     assert page["count"] == 1
     assert page["next"] is None

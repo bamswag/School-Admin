@@ -17,6 +17,10 @@
 - More recent explicit decisions supersede older entries **only where they conflict**. An old historical answer below is retained for traceability and called out where superseded.
 - Codex must inspect the actual repository and existing migrations/tests before determining what is missing. Earlier completion reports are retained as history. Current Task 002 progress is tracked in the companion master plan, §24.3.
 
+## Owner decision — Screen-reader-specific work (7 December 2026)
+
+The owner directed that screen-reader-specific work and testing are no longer required going forward, including for Task 002 acceptance and later verification gates. Prior records of tests not performed remain historical evidence; no screen-reader or WCAG conformance is claimed. Other existing accessibility and usability checks, including keyboard operation, focus, semantic markup, mobile and applicable automated checks, remain in scope. This decision does not authorise removing existing functionality or changing other release gates.
+
 ## Section 1 — Core purpose and system structure (original discovery)
 
 1. **Purpose — CONFIRMED:** Reduce fragmented/manual student records; standardise core information across target institutions; make selected authorised data retrievable by the BHA.

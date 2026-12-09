@@ -178,8 +178,8 @@ def test_archive_preserves_status_and_makes_record_read_only(school_data):
 
     assert archived.status_code == 200
     assert archived.json()["status"] == "completed"
-    assert hidden.json() == []
-    assert len(visible.json()) == 1
+    assert hidden.json()["results"] == []
+    assert len(visible.json()["results"]) == 1
     assert edit.status_code == 409
 
 
@@ -194,9 +194,9 @@ def test_search_and_status_filters_are_tenant_scoped(school_data):
     no_cross_tenant = client.get("/api/v1/students/?q=Morgan")
     by_status = client.get("/api/v1/students/?status=active")
 
-    assert [item["id"] for item in by_name.json()] == [str(brs_record.id)]
-    assert no_cross_tenant.json() == []
-    assert [item["id"] for item in by_status.json()] == [str(brs_record.id)]
+    assert [item["id"] for item in by_name.json()["results"]] == [str(brs_record.id)]
+    assert no_cross_tenant.json()["results"] == []
+    assert [item["id"] for item in by_status.json()["results"]] == [str(brs_record.id)]
 
 
 def test_contacts_are_tenant_scoped_and_audited(school_data):

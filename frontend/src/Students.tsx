@@ -13,7 +13,6 @@ import { useStudentRequest } from "./studentRequest";
 export const studentsPath = "/app/students";
 export const newStudentPath = studentsPath + "/new";
 const studentsApi = "/api/v1/students/";
-const pageSize = 25;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function studentRoute(path: string): { id?: string; create?: true; deleted?: true; edit?: boolean; history?: boolean } | undefined {
@@ -71,7 +70,7 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
   deleted?: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState({ query: "", page: 1, includeArchived: false });
+  const [filter, setFilter] = useState({ query: "", page: 1, pageSize: 25, includeArchived: false });
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -106,6 +105,12 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
           <button type="submit">Search</button>
         </div>
       </form>
+      <label htmlFor="students-per-page">Students per page</label>
+      <select id="students-per-page" value={filter.pageSize} onChange={event =>
+        setFilter({ ...filter, pageSize: Number(event.target.value), page: 1 })}>
+        <option value={25}>25</option>
+        <option value={50}>50</option>
+      </select>
       <StudentResults scope={props.scope} follow={props.follow} filter={filter}
         changePage={(page) => setFilter({ ...filter, page })} />
     </>
@@ -113,10 +118,10 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
 }
 
 function StudentResults({ scope, follow, filter, changePage }: Pick<ScreenProps, "scope" | "follow"> & {
-  filter: { query: string; page: number; includeArchived: boolean };
+  filter: { query: string; page: number; pageSize: number; includeArchived: boolean };
   changePage: (page: number) => void;
 }) {
-  const params = new URLSearchParams({ page: String(filter.page) });
+  const params = new URLSearchParams({ page: String(filter.page), page_size: String(filter.pageSize) });
   if (filter.query) params.set("q", filter.query);
   if (filter.includeArchived) params.set("include_archived", "true");
   const { result, retry } = useStudentRequest<StudentPage>(scope, studentsApi + "?" + params);
@@ -164,7 +169,7 @@ function StudentResults({ scope, follow, filter, changePage }: Pick<ScreenProps,
         <button className="secondary" aria-disabled={!previous} onClick={() => previous && changePage(filter.page - 1)}>
           Previous page
         </button>
-        {data && data.count > 0 && <span>Page {filter.page} of {Math.ceil(data.count / pageSize)}</span>}
+        {data && data.count > 0 && <span>Page {filter.page} of {Math.ceil(data.count / filter.pageSize)}</span>}
         <button className="secondary" aria-disabled={!next} onClick={() => next && changePage(filter.page + 1)}>
           Next page
         </button>

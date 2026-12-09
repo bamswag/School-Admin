@@ -2,6 +2,10 @@
 
 The [master plan](../School%20Admin%20Project%20Master%20Plan.md) is the authoritative design baseline. The [decision register](../School%20Admin%20Project%20Decisions.md) preserves the owner’s approved decisions and their history.
 
+## Screen-reader-specific work (7 December 2026)
+
+- The owner removed screen-reader-specific work and testing from current and future task and release requirements. Other accessibility checks remain in scope. Earlier unperformed checks remain historical evidence; this decision does not establish conformance. See the [owner decision](../School%20Admin%20Project%20Decisions.md#owner-decision--screen-reader-specific-work-7-december-2026) and [current roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap).
+
 ## Emergency contact removal (002.8)
 
 - Owner approved on 30 November 2026. Removing a contact frees the active slot immediately. Authorised staff can restore the same contact within 48 hours if a slot is free. If another contact is already primary, the restored contact comes back as a regular contact.

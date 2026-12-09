@@ -21,9 +21,10 @@ class StudentListPagination(PageNumberPagination):
     max_page_size = 50
 
     def get_page_size(self, request):
-        if self.page_query_param not in request.query_params and self.page_size_query_param not in request.query_params:
-            return None
-        return min(positive_integer(request, self.page_size_query_param, self.page_size), self.max_page_size)
+        size = positive_integer(request, self.page_size_query_param, self.page_size)
+        if size not in (25, 50):
+            raise ValidationError({self.page_size_query_param: "Choose 25 or 50."})
+        return size
 
     def get_page_number(self, request, paginator):
         return positive_integer(request, self.page_query_param, 1)

@@ -123,9 +123,7 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
     def list(self, request):
         queryset = self.get_queryset()
         page = self.paginate_queryset(queryset.prefetch_related(None).only(*StudentListSerializer.Meta.fields))
-        if page is not None:
-            return self.get_paginated_response(StudentListSerializer(page, many=True).data)
-        return Response(StudentRecordSerializer(queryset, many=True).data)
+        return self.get_paginated_response(StudentListSerializer(page, many=True).data)
 
     def retrieve(self, request, pk=None):
         return Response(StudentRecordSerializer(get_scoped_object(self.get_queryset(), pk=pk)).data)

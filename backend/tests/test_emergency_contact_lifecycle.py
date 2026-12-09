@@ -60,8 +60,8 @@ def test_remove_hides_details_and_restore_respects_capacity_and_primary(writer, 
     removed = client.post(f"{url}{contact_id}/remove/", {}, format="json")
     assert removed.status_code == 200 and set(removed.json()) == {"id", "removed_at", "restore_until"}
     assert client.get(url).json() == []
+    assert "emergency_contacts" not in brs_client.get(STUDENTS).json()["results"][0]
     assert brs_client.get(f"{STUDENTS}{student.pk}/").json()["emergency_contacts"] == []
-    assert brs_client.get(STUDENTS).json()[0]["emergency_contacts"] == []
     assert brs_client.get(f"{url}removed/").status_code == 403
     recoverable = client.get(f"{url}removed/").json()
     assert recoverable == [{**removed.json(), "full_name": CONTACT["full_name"]}]

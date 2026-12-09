@@ -193,14 +193,16 @@ def test_switching_school_uses_its_role_and_search_scope(brs_client, school_data
     EmergencyContact.objects.create(student_record=foreign, **CONTACT)
     foreign.email = "synthetic@foreign.example.invalid"
     foreign.save()
-    assert brs_client.get(STUDENTS, {"q": foreign.email}).json() == []
-    assert brs_client.get(STUDENTS, {"q": CONTACT["full_name"]}).json() == []
+    assert brs_client.get(STUDENTS, {"q": foreign.email}).json()["results"] == []
+    assert brs_client.get(STUDENTS, {"q": CONTACT["full_name"]}).json()["results"] == []
     assert brs_client.post(STUDENTS, student_payload(), format="json").status_code == 403
     brs_client.credentials(HTTP_X_ORGANISATION_CODE=sra.code)
-    rows = brs_client.get(STUDENTS, {"q": foreign.email}).json()
+    rows = brs_client.get(STUDENTS, {"q": foreign.email}).json()["results"]
     assert [row["id"] for row in rows] == [str(foreign.pk)]
     assert {"organisation", "created_by", "updated_by", "archived_by"}.isdisjoint(rows[0])
-    assert {"student_record", "organisation"}.isdisjoint(rows[0]["emergency_contacts"][0])
+    assert "emergency_contacts" not in rows[0]
+    contacts = brs_client.get(f"{STUDENTS}{foreign.pk}/").json()["emergency_contacts"]
+    assert {"student_record", "organisation"}.isdisjoint(contacts[0])
     assert brs_client.get(f"{STUDENTS}{own.pk}/").status_code == 404
     assert brs_client.get(path).status_code == 200
     rejected = brs_client.post(STUDENTS, student_payload(organisation_id=str(brs.pk)), format="json")

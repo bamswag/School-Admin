@@ -21,7 +21,7 @@ def test_restore_preserves_record_and_audits_selected_status(school_data, status
     )
     path = f"/api/v1/students/{student.pk}/"
     assert client.post(path + "archive/", {"version": 1}, format="json").status_code == 200
-    assert str(student.pk) not in [item["id"] for item in client.get("/api/v1/students/").json()]
+    assert str(student.pk) not in [item["id"] for item in client.get("/api/v1/students/").json()["results"]]
     response = client.post(path + "restore-archive/", {"version": 2, "status": status}, format="json")
     assert response.status_code == 200
     assert (response.json()["id"], response.json()["status"], response.json()["version"]) == (
@@ -32,7 +32,7 @@ def test_restore_preserves_record_and_audits_selected_status(school_data, status
     student.refresh_from_db()
     assert student.archived_at is None and student.archived_by is None and student.updated_by == actor
     assert student.emergency_contacts.get().pk == contact.pk
-    assert str(student.pk) in [item["id"] for item in client.get("/api/v1/students/").json()]
+    assert str(student.pk) in [item["id"] for item in client.get("/api/v1/students/").json()["results"]]
     event = student.audit_events.get(event_type="student.archive_restored")
     assert protected_values(event)["changes"]["archived_at"]["after"] is None
     assert {item["event_type"] for item in client.get(path + "history/?include_values=true").json()["results"]} == {

@@ -26,12 +26,12 @@ it("discovers archived students through the scoped paginated search", async () =
   render(<App />);
   fireEvent.click(await screen.findByLabelText("Include archived students"));
   await screen.findByRole("link", { name: "Avery Example" });
-  expect(fetchMock.mock.calls[2][0]).toBe("/api/v1/students/?page=1&include_archived=true");
+  expect(fetchMock.mock.calls[2][0]).toBe("/api/v1/students/?page=1&page_size=25&include_archived=true");
   expect(new Headers(fetchMock.mock.calls[2][1]?.headers).get("X-Organisation-Code")).toBe("BRS");
   fireEvent.change(screen.getByLabelText("Search students"), { target: { value: "Avery" } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
   await screen.findByRole("link", { name: "Avery Example" });
-  expect(fetchMock.mock.calls[3][0]).toBe("/api/v1/students/?page=1&q=Avery&include_archived=true");
+  expect(fetchMock.mock.calls[3][0]).toBe("/api/v1/students/?page=1&page_size=25&q=Avery&include_archived=true");
 });
 
 it("requires an explicit status, restores with the scoped version, and reloads detail", async () => {

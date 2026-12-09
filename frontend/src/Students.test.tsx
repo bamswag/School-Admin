@@ -42,6 +42,48 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("changes page size, returns to page one, and preserves search and archive filters", async () => {
+  fetchMock.mockResolvedValueOnce(session())
+    .mockResolvedValueOnce(page([student], { count: 76, next: "?page=2&page_size=25" }))
+    .mockResolvedValueOnce(page([student], { count: 76, next: "?page=2&page_size=25" }))
+    .mockResolvedValueOnce(page([student], { count: 76, next: "?page=2&page_size=25" }))
+    .mockResolvedValueOnce(page([southStudent], { count: 76, previous: "?page=1&page_size=25" }))
+    .mockResolvedValueOnce(page([student], { count: 76, next: "?page=2&page_size=25" }));
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  const size = screen.getByLabelText("Students per page") as HTMLSelectElement;
+  expect(size.value).toBe("25");
+  fireEvent.click(screen.getByLabelText("Include archived students"));
+  await screen.findByRole("link", { name: "Avery Example" });
+  fireEvent.change(screen.getByLabelText("Search students"), { target: { value: "Avery" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await screen.findByRole("link", { name: "Avery Example" });
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByRole("link", { name: "Robin Example" });
+  fireEvent.change(size, { target: { value: "50" } });
+  await screen.findByRole("link", { name: "Avery Example" });
+  expect(wasRequested(list + "?page=1&page_size=50&q=Avery&include_archived=true", "NORTH")).toBe(true);
+  expect(screen.getByText("Page 1 of 2")).toBeTruthy();
+});
+
+it("ignores a delayed page-size response after changing schools", async () => {
+  let complete!: (value: Response) => void;
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page())
+    .mockReturnValueOnce(new Promise(resolve => { complete = resolve; }))
+    .mockResolvedValueOnce(session()).mockResolvedValueOnce(page([southStudent]));
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  fireEvent.change(screen.getByLabelText("Students per page"), { target: { value: "50" } });
+  await screen.findByText("Loading students…");
+  fireEvent.change(screen.getByLabelText("Institution"), { target: { value: "SOUTH" } });
+  await screen.findByRole("link", { name: "Robin Example" });
+  await act(async () => { complete(page([student])); });
+  expect(screen.queryByText("Avery Example")).toBeNull();
+  expect((screen.getByLabelText("Students per page") as HTMLSelectElement).value).toBe("25");
+  expect(wasRequested(list + "?page=1&page_size=25", "SOUTH")).toBe(true);
+  expect(fetchMock.mock.calls[2][1]?.signal?.aborted).toBe(true);
+});
+
 it("navigates to the Students table from the authenticated dashboard", async () => {
   window.history.replaceState(null, "", "/app/dashboard");
   fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page());
@@ -49,13 +91,13 @@ it("navigates to the Students table from the authenticated dashboard", async () 
   fireEvent.click(await screen.findByRole("link", { name: "Students" }));
   await screen.findByRole("table", { name: "Students" });
   expect(window.location.pathname).toBe(route);
-  expect(wasRequested(list + "?page=1", "NORTH")).toBe(true);
+  expect(wasRequested(list + "?page=1&page_size=25", "NORTH")).toBe(true);
 });
 
 it("loads pages through the scope, resets for search, and opens read-only detail", async () => {
   fetchMock.mockResolvedValueOnce(session())
     .mockResolvedValueOnce(page([student], { count: 26, next: "https://ignored.invalid/" }))
-    .mockResolvedValueOnce(page([southStudent], { count: 26, previous: "?page=1" }))
+    .mockResolvedValueOnce(page([southStudent], { count: 26, previous: "?page=1&page_size=25" }))
     .mockResolvedValueOnce(page())
     .mockResolvedValueOnce(Response.json({ ...student, email: "avery@example.invalid" }))
     .mockResolvedValueOnce(page());
@@ -65,14 +107,14 @@ it("loads pages through the scope, resets for search, and opens read-only detail
   expect(screen.getByText("Page 1 of 2")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByRole("link", { name: "Robin Example" });
-  expect(wasRequested(list + "?page=2", "NORTH")).toBe(true);
+  expect(wasRequested(list + "?page=2&page_size=25", "NORTH")).toBe(true);
   fireEvent.change(screen.getByLabelText("Search students"), { target: { value: " Avery & Co " } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
   fireEvent.click(await screen.findByRole("link", { name: "Avery Example" }));
   await screen.findByRole("heading", { name: "Avery Example" });
   expect(screen.getByText("avery@example.invalid")).toBeTruthy();
   expect(screen.queryByText("Date of birth")).toBeNull();
-  expect(wasRequested(list + "?page=1&q=Avery+%26+Co", "NORTH")).toBe(true);
+  expect(wasRequested(list + "?page=1&page_size=25&q=Avery+%26+Co", "NORTH")).toBe(true);
   expect(wasRequested(list + student.id + "/", "NORTH")).toBe(true);
   fireEvent.click(screen.getByRole("link", { name: "Back to students" }));
   await screen.findByRole("table", { name: "Students" });
@@ -114,7 +156,7 @@ it("does not send a request for a malformed student link", async () => {
 
 it("clears rows on school switch, rejects delayed old-school pages, and resets pagination", async () => {
   let complete!: (value: Response) => void;
-  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page([student], { count: 26, next: "?page=2" }))
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page([student], { count: 26, next: "?page=2&page_size=25" }))
     .mockReturnValueOnce(new Promise((resolve) => { complete = resolve; }))
     .mockResolvedValueOnce(session()).mockResolvedValueOnce(page([southStudent]));
   render(<App />);
@@ -126,7 +168,7 @@ it("clears rows on school switch, rejects delayed old-school pages, and resets p
   await act(async () => { complete(page([student])); });
   expect(screen.queryByText("Avery Example")).toBeNull();
   expect(screen.getByText("Page 1 of 1")).toBeTruthy();
-  expect(wasRequested(list + "?page=1", "SOUTH")).toBe(true);
+  expect(wasRequested(list + "?page=1&page_size=25", "SOUTH")).toBe(true);
   expect(fetchMock.mock.calls[2][1]?.signal?.aborted).toBe(true);
 });
 
