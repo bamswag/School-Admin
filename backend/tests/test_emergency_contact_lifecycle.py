@@ -48,7 +48,7 @@ def test_add_cap_preserves_existing_contacts_and_allows_edits(writer, existing):
     response = client.post(url, CONTACT, format="json")
     assert response.status_code == 409 and response.json() == FULL
     assert student.emergency_contacts.count() == existing and not student.audit_events.exists()
-    response = client.patch(f"{url}{contacts[0].pk}/", {"relationship": "Parent"}, format="json")
+    response = client.patch(f"{url}{contacts[0].pk}/", {"version": 1, "relationship": "Parent"}, format="json")
     assert response.status_code == 200 and response.json()["relationship"] == "Parent"
     assert student.audit_events.get().event_type == "contact.updated"
 
@@ -78,6 +78,7 @@ def test_remove_hides_details_and_restore_respects_capacity_and_primary(writer, 
     assert restored.status_code == 200 and restored.json() == {
         **original,
         "is_primary": False,
+        "version": 3,
         "updated_at": restored.json()["updated_at"],
     }
     assert student.audit_events.filter(event_type="contact.removed").count() == 2
@@ -118,7 +119,7 @@ def test_contact_lifecycle_scope_and_archival(writer, school_data, brs_client):
     assert client.get(url).status_code == 200
     assert client.get(f"{url}removed/").status_code == 409
     assert client.post(url, CONTACT, format="json").status_code == 409
-    assert client.patch(f"{url}{own.pk}/", CONTACT, format="json").status_code == 409
+    assert client.patch(f"{url}{own.pk}/", {**CONTACT, "version": 1}, format="json").status_code == 409
     assert client.post(f"{url}{own.pk}/remove/", {}, format="json").status_code == 409
     assert list(student.audit_events.values_list("event_type", flat=True)) == ["student.archived"]
 

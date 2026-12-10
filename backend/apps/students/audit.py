@@ -99,6 +99,8 @@ def encrypt_event(event, student, subject, before, after):
             if field not in before or before[field] != value
         },
     }
+    if isinstance(subject, EmergencyContact):
+        payload["contact_version"] = subject.version
     event.payload_version = PAYLOAD_VERSION
     event.payload_key_id = active
     nonce = os.urandom(NONCE_SIZE)

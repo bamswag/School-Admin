@@ -30,8 +30,22 @@ class RejectUnsupportedFields:
 class EmergencyContactSerializer(RejectUnsupportedFields, serializers.ModelSerializer):
     class Meta:
         model = EmergencyContact
-        fields = ["id", "full_name", "relationship", "phone", "email", "is_primary", "created_at", "updated_at"]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        fields = [
+            "id",
+            "full_name",
+            "relationship",
+            "phone",
+            "email",
+            "is_primary",
+            "version",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "version", "created_at", "updated_at"]
+
+
+class EmergencyContactUpdateSerializer(EmergencyContactSerializer):
+    version = serializers.IntegerField(min_value=1, required=True)
 
 
 class StudentListSerializer(serializers.ModelSerializer):

@@ -18,6 +18,7 @@ class StudentConflict(Exception):
 
 
 STALE_VERSION = "The student record was changed by another user. Refresh the record and try again."
+STALE_CONTACT_VERSION = "The emergency contact was changed by another user. Refresh the contact and try again."
 SCHOOL_CODES = {"BRS", "SRA", "NHC", "STUD"}
 MAX_STUDENT_NUMBER_COUNTER = (1 << 63) - 1
 DELETION_WINDOW = timezone.timedelta(hours=48)
@@ -239,16 +240,21 @@ def create_contact(actor, student, validated_data):
 
 
 @transaction.atomic
-def update_contact(actor, student, contact, validated_data):
+def update_contact(actor, student, contact, expected_version, validated_data):
     student = _lock_student(student)
     require_contact_writer(student)
     contact = get_object_or_404(student.emergency_contacts.active(), pk=contact.pk)
+    if contact.version != expected_version:
+        raise StudentConflict(STALE_CONTACT_VERSION)
     before = snapshot(contact, validated_data)
     changed_fields = []
     for field, value in validated_data.items():
         if getattr(contact, field) != value:
             setattr(contact, field, value)
             changed_fields.append(field)
+    if not changed_fields:
+        return contact
+    contact.version += 1
     contact.save()
     _audit(actor, student, "contact.updated", changed_fields, subject=contact, before=before)
     return contact
@@ -260,7 +266,8 @@ def remove_contact(actor, student, contact):
     require_contact_writer(student)
     contact = get_object_or_404(student.emergency_contacts.active(), pk=contact.pk)
     contact.removed_at = timezone.now()
-    contact.save(update_fields=["removed_at", "updated_at"])
+    contact.version += 1
+    contact.save(update_fields=["removed_at", "version", "updated_at"])
     _audit(actor, student, "contact.removed", ["removed_at"], subject=contact, before={"removed_at": None})
     return contact
 
@@ -278,6 +285,7 @@ def restore_contact(actor, student, contact):
         contact.is_primary = False
         changed_fields.append("is_primary")
     contact.removed_at = None
-    contact.save(update_fields=[*changed_fields, "updated_at"])
+    contact.version += 1
+    contact.save(update_fields=[*changed_fields, "version", "updated_at"])
     _audit(actor, student, "contact.restored", changed_fields, subject=contact, before=before)
     return contact

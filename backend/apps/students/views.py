@@ -20,6 +20,7 @@ from .serializers import (
     ContactRecoverySerializer,
     DeletedStudentSerializer,
     EmergencyContactSerializer,
+    EmergencyContactUpdateSerializer,
     StudentArchiveSerializer,
     StudentCreateSerializer,
     StudentListSerializer,
@@ -258,9 +259,12 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
         self.require_writer()
         student = get_scoped_object(self.get_queryset(), pk=pk)
         contact = get_scoped_object(student.emergency_contacts.active(), pk=contact_id)
-        serializer = EmergencyContactSerializer(contact, data=request.data, partial=True)
+        serializer = EmergencyContactUpdateSerializer(contact, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        contact = update_contact(request.user, student, contact, serializer.validated_data)
+        expected_version = serializer.validated_data.pop("version", None)
+        if expected_version is None:
+            raise exceptions.ValidationError({"version": "This field is required."})
+        contact = update_contact(request.user, student, contact, expected_version, serializer.validated_data)
         return Response(EmergencyContactSerializer(contact).data)
 
     @action(detail=True, methods=["get"], url_path="emergency-contacts/removed")

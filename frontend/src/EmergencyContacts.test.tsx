@@ -5,7 +5,7 @@ import App from "./App";
 const id = "abcdef00-0000-4000-8000-000000000001";
 const url = `/api/v1/students/${id}/emergency-contacts/`;
 const contact = { id: "contact-1", full_name: "Synthetic Contact", relationship: "Parent",
-  phone: "07000000001", email: "", is_primary: true };
+  phone: "07000000001", email: "", is_primary: true, version: 1 };
 const other = { ...contact, id: "contact-2", full_name: "Second Contact", is_primary: false };
 const expiry = new Date(Date.now() + 172_800_000).toISOString();
 const row = (contacts: typeof contact[], archived_at: string | null = null) => Response.json({
@@ -51,6 +51,67 @@ it("adds and edits an authorised contact using scoped writes", async () => {
   await screen.findByText("Guardian");
   expect(fetchMock.mock.calls[3][0]).toBe(url + contact.id + "/");
   expect(fetchMock.mock.calls[3][1]?.method).toBe("PATCH");
+  expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body)).version).toBe(1);
+});
+
+it("preserves a stale draft until the latest contact is reviewed and explicitly loaded", async () => {
+  const newer = { ...contact, relationship: "Guardian", version: 2 };
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(row([contact]))
+    .mockResolvedValueOnce(Response.json({ detail: "The emergency contact was changed by another user. Refresh the contact and try again." }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json([newer]))
+    .mockResolvedValueOnce(Response.json({ ...newer, relationship: "Sibling", version: 3 }));
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Synthetic Contact" }));
+  fireEvent.change(screen.getByLabelText("Relationship"), { target: { value: "Sibling" } });
+  fireEvent.click(button("Save contact"));
+  await screen.findByText(/Someone else saved a newer version/);
+  expect((screen.getByLabelText("Relationship") as HTMLInputElement).value).toBe("Sibling");
+  expect((button("Save contact") as HTMLButtonElement).disabled).toBe(true);
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  fireEvent.click(button("Review latest contact"));
+  await screen.findByText("Latest saved: Guardian");
+  expect(screen.getByText("Your draft: Sibling")).toBeTruthy();
+  fireEvent.click(button("Load latest contact"));
+  expect((screen.getByLabelText("Relationship") as HTMLInputElement).value).toBe("Guardian");
+  fireEvent.change(screen.getByLabelText("Relationship"), { target: { value: "Sibling" } });
+  fireEvent.click(button("Save contact"));
+  await screen.findByText("Contact saved.");
+  expect(JSON.parse(String(fetchMock.mock.calls[4][1]?.body))).toEqual({ version: 2, relationship: "Sibling" });
+});
+
+it("discards a stale contact draft and delayed review when the school changes", async () => {
+  let finish!: (response: Response) => void;
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(row([contact]))
+    .mockResolvedValueOnce(Response.json({ detail: "The emergency contact was changed by another user. Refresh the contact and try again." }, { status: 409 }))
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce(session()).mockResolvedValueOnce(Response.json({ count: 0, results: [] }));
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Synthetic Contact" }));
+  fireEvent.change(screen.getByLabelText("Relationship"), { target: { value: "Sibling" } });
+  fireEvent.click(button("Save contact"));
+  fireEvent.click(await screen.findByRole("button", { name: "Review latest contact" }));
+  fireEvent.change(screen.getByLabelText("Institution"), { target: { value: "SRA" } });
+  await screen.findByText("No students to display for this institution.");
+  await act(async () => finish(Response.json([{ ...contact, version: 2 }])));
+  expect(fetchMock.mock.calls[3][1]?.signal?.aborted).toBe(true);
+  expect(screen.queryByDisplayValue("Sibling")).toBeNull();
+  expect(screen.queryByText(/Latest contact version/)).toBeNull();
+});
+
+it("clears a stale contact draft when review discovers an expired session", async () => {
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(row([contact]))
+    .mockResolvedValueOnce(Response.json({ detail: "The emergency contact was changed by another user. Refresh the contact and try again." }, { status: 409 }))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(Response.json({ authenticated: false, user: null, memberships: [] }));
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Synthetic Contact" }));
+  fireEvent.change(screen.getByLabelText("Relationship"), { target: { value: "Sibling" } });
+  fireEvent.click(button("Save contact"));
+  fireEvent.click(await screen.findByRole("button", { name: "Review latest contact" }));
+  await screen.findByText("Your session expired. Sign in again.");
+  expect(screen.queryByDisplayValue("Sibling")).toBeNull();
 });
 
 it("shows validation and cap errors without discarding the form", async () => {

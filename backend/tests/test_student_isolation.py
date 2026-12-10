@@ -244,7 +244,10 @@ def test_contact_writes_recheck_parent_archival(school_data, monkeypatch, method
         return service(*args)
 
     monkeypatch.setattr(views, service_name, archive_before_write)
-    response = getattr(client, method)(path, {**CONTACT, "relationship": "Parent"}, format="json")
+    payload = {**CONTACT, "relationship": "Parent"}
+    if method == "patch":
+        payload["version"] = 1
+    response = getattr(client, method)(path, payload, format="json")
     assert response.status_code == 409
     contact.refresh_from_db()
     assert contact.relationship == CONTACT["relationship"]

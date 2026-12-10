@@ -104,6 +104,7 @@ class EmergencyContact(models.Model):
     email = models.EmailField(blank=True)
     is_primary = models.BooleanField(default=False)
     removed_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -112,6 +113,7 @@ class EmergencyContact(models.Model):
     class Meta:
         ordering = ["-is_primary", "full_name", "id"]
         constraints = [
+            models.CheckConstraint(condition=models.Q(version__gte=1), name="contact_version_positive"),
             models.UniqueConstraint(
                 fields=["student_record"],
                 condition=models.Q(is_primary=True, removed_at__isnull=True),

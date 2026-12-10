@@ -9,12 +9,14 @@ const fields = [
   { name: "email", label: "Email address", type: "email", required: false },
 ] as const;
 type ContactField = typeof fields[number]["name"];
-export type Contact = Record<ContactField, string> & { id: string; is_primary: boolean };
+export type Contact = Record<ContactField, string> & { id: string; is_primary: boolean; version: number };
+type ContactValues = Record<ContactField, string> & { is_primary: boolean };
 type Removal = { id: string; removed_at: string; restore_until: string };
 type RemovedContact = Removal & { full_name: string };
 const maxContacts = 2;
 const fullDetail = "This student already has two emergency contacts.";
 const archivedDetail = "Archived student records are read-only.";
+const staleDetail = "The emergency contact was changed by another user. Refresh the contact and try again.";
 const deadlineFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium", timeStyle: "short",
 });
@@ -33,6 +35,9 @@ export function EmergencyContacts({ scope, studentId, initialContacts, canManage
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState<{ message: string; fields?: Partial<Record<ContactField, string>> }>();
+  const [conflict, setConflict] = useState<ContactValues>();
+  const [latest, setLatest] = useState<Contact>();
+  const [formRevision, setFormRevision] = useState(0);
   const pending = useRef<AbortController | null>(null);
   const section = useRef<HTMLHeadingElement>(null);
   const formHeading = useRef<HTMLHeadingElement>(null);
@@ -69,6 +74,8 @@ export function EmergencyContacts({ scope, studentId, initialContacts, canManage
   function closeForm() {
     draft.current = "empty";
     setForm(undefined);
+    setConflict(undefined);
+    setLatest(undefined);
     section.current?.focus();
   }
 
@@ -78,7 +85,7 @@ export function EmergencyContacts({ scope, studentId, initialContacts, canManage
     setError(undefined);
   }
 
-  async function run<T>(path: string, init: RequestInit, done: (response: T) => void) {
+  async function run<T>(path: string, init: RequestInit, done: (response: T) => void, staleDraft?: ContactValues) {
     if (pending.current || scope.signal.aborted || !canWrite) return;
     const controller = new AbortController();
     pending.current = controller;
@@ -110,6 +117,10 @@ export function EmergencyContacts({ scope, studentId, initialContacts, canManage
         setRemoved(undefined);
         closeForm();
         setError({ message: archivedDetail });
+      } else if (failure instanceof ApiError && failure.status === 409 && body?.detail === staleDetail && staleDraft) {
+        setConflict(staleDraft);
+        setLatest(undefined);
+        setError({ message: "Someone else saved a newer version. Your draft is kept here. Review the latest contact before continuing." });
       } else if (failure instanceof ApiError && failure.status === 409) {
         setError({ message: body?.detail === fullDetail ? fullDetail : "This contact change conflicts with the current record." });
       } else if (failure instanceof ApiError && failure.status === 404) {
@@ -127,9 +138,9 @@ export function EmergencyContacts({ scope, studentId, initialContacts, canManage
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!form) return;
+    if (!form || conflict) return;
     const data = new FormData(event.currentTarget);
-    const values = Object.fromEntries(fields.map(({ name }) => [name, String(data.get(name) ?? "").trim()]));
+    const values = Object.fromEntries(fields.map(({ name }) => [name, String(data.get(name) ?? "").trim()])) as Record<ContactField, string>;
     const missing = fields.filter(({ name, required }) => required && !values[name]);
     if (missing.length) {
       setError({ message: "Check the highlighted contact fields.",
@@ -137,14 +148,37 @@ export function EmergencyContacts({ scope, studentId, initialContacts, canManage
       return;
     }
     const id = form.contact?.id;
+    const current = { ...values, is_primary: data.has("is_primary") };
+    const changes = id ? Object.fromEntries(Object.entries(current).filter(([key, value]) =>
+      value !== form.contact?.[key as keyof ContactValues])) : current;
     void run<Contact>(id ? encodeURIComponent(id) + "/" : "", {
       method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...values, is_primary: data.has("is_primary") }),
+      body: JSON.stringify(id ? { ...changes, version: form.contact?.version } : current),
     }, contact => {
       setContacts(previous => id ? previous.map(item => item.id === id ? contact : item) : [...previous, contact]);
       closeForm();
       setMessage("Contact saved.");
+    }, current);
+  }
+
+  function reviewLatest() {
+    if (!form?.contact || !conflict) return;
+    void run<Contact[]>("", {}, results => {
+      const updated = results.find(contact => contact.id === form.contact?.id);
+      if (updated) setLatest(updated);
+      else setError({ message: "This contact is unavailable. Your draft is still here." });
     });
+  }
+
+  function loadLatest() {
+    if (!latest || !window.confirm("Discard your draft and load the latest contact?")) return;
+    setContacts(previous => previous.map(contact => contact.id === latest.id ? latest : contact));
+    setForm({ contact: latest });
+    setFormRevision(value => value + 1);
+    setConflict(undefined);
+    setLatest(undefined);
+    setError(undefined);
+    draft.current = "empty";
   }
 
   function remove(contact: Contact) {
@@ -207,9 +241,18 @@ export function EmergencyContacts({ scope, studentId, initialContacts, canManage
       {canWrite && form && (
         <>
           <h3 tabIndex={-1} ref={formHeading}>{form.contact ? "Edit emergency contact" : "Add emergency contact"}</h3>
-          <form className="student-create" noValidate autoComplete="off" onSubmit={save}
+          {conflict && <section aria-label="Latest contact version">
+            <button type="button" className="secondary" disabled={busy} onClick={reviewLatest}>Review latest contact</button>
+            {latest && <><h4>Latest contact version {latest.version}</h4><dl>
+              {fields.filter(({ name }) => conflict[name] !== form.contact?.[name]).map(({ name, label }) =>
+                <div key={name}><dt>{label}</dt><dd>Your draft: {conflict[name] || "Blank"}</dd><dd>Latest saved: {latest[name] || "Blank"}</dd></div>)}
+              {conflict.is_primary !== form.contact?.is_primary && <div><dt>Primary contact</dt>
+                <dd>Your draft: {conflict.is_primary ? "Yes" : "No"}</dd><dd>Latest saved: {latest.is_primary ? "Yes" : "No"}</dd></div>}
+            </dl><button type="button" disabled={busy} onClick={loadLatest}>Load latest contact</button></>}
+          </section>}
+          <form key={formRevision} className="student-create" noValidate autoComplete="off" onSubmit={save}
             onChange={() => { if (!pending.current) draft.current = "dirty"; }}>
-            <fieldset disabled={busy}>
+            <fieldset disabled={busy || !!conflict}>
               <legend>Contact details</legend>
               {fields.map(({ name, label, type, required }) => {
                 const message = error?.fields?.[name];
@@ -223,7 +266,7 @@ export function EmergencyContacts({ scope, studentId, initialContacts, canManage
               <label className="contact-primary"><input type="checkbox" name="is_primary" defaultChecked={form.contact?.is_primary} /> Primary contact</label>
             </fieldset>
             <div className="create-actions">
-              <button type="submit" disabled={busy}>Save contact</button>
+              <button type="submit" disabled={busy || !!conflict}>Save contact</button>
               <button type="button" className="secondary" disabled={busy} onClick={() => {
                 if (draft.current === "empty" || window.confirm("Discard your unsaved contact details?")) {
                   closeForm();

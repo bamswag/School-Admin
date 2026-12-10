@@ -122,7 +122,7 @@ def test_protected_history_records_nested_contacts_and_lifecycle(history_target)
     contact = student["emergency_contacts"][0]
     path = f"/api/v1/students/{student['id']}/"
     contact_path = f"{path}emergency-contacts/{contact['id']}/"
-    assert client.patch(contact_path, {"email": ""}, format="json").status_code == 200
+    assert client.patch(contact_path, {"version": 1, "email": ""}, format="json").status_code == 200
     assert client.post(contact_path + "remove/", {}, format="json").status_code == 200
     assert client.post(contact_path + "restore/", {}, format="json").status_code == 200
     assert client.post(path + "archive/", {"version": 1}, format="json").status_code == 200

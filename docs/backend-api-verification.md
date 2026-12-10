@@ -76,7 +76,7 @@ The collection always returns the paginated envelope. `page` defaults to 1 and `
 
 The owner confirmed there are no external users of this endpoint. Internal UI and regression callers are migrated to the paginated envelope. Clients needing contact or other full-record fields use the authorised student detail endpoint.
 
-The local 002.10-P candidate over `988cdf5` passed 156 backend tests on disposable PostgreSQL and 151 on SQLite, with five PostgreSQL-only skips. All 88 frontend tests, typecheck, build, Ruff, Django checks, migration drift, dependency consistency and Git diff checks passed. Database & Migrations independently traversed a synthetic PostgreSQL dataset of 1,203 and 623 records across two schools, confirming 25/50 page ordering, scoped counts, filters and links. Security & Tenant Isolation found no tenant, field or privilege-isolation blocker. Frontend & UX verified the candidate against a live synthetic Django backend in Chrome, including the default page, unsupported page size, 50-row paging, archive search and school switching. The candidate is uncommitted; GitHub CI on this change remains unverified.
+The 002.10-P candidate published at `bdec6cd` passed 156 backend tests on disposable PostgreSQL and 151 on SQLite, with five PostgreSQL-only skips. All 88 frontend tests, typecheck, build, Ruff, Django checks, migration drift, dependency consistency and Git diff checks passed. Database & Migrations independently traversed a synthetic PostgreSQL dataset of 1,203 and 623 records across two schools, confirming 25/50 page ordering, scoped counts, filters and links. Security & Tenant Isolation found no tenant, field or privilege-isolation blocker. Frontend & UX verified the candidate against a live synthetic Django backend in Chrome, including the default page, unsupported page size, 50-row paging, archive search and school switching. [GitHub CI](https://github.com/bamswag/School-Admin/actions/runs/48385160748) is in progress; its outcome is unverified.
 
 ## Local test evidence
 
@@ -165,6 +165,30 @@ Use `/api/v1/students/{student_id}/emergency-contacts/` with the selected
 `phone`, optional `email`, and optional `is_primary`. Write requests use the
 current `X-CSRFToken`. Only institution admins and administrative staff can
 write or access recovery for a non-archived student.
+
+The 002.10-C candidate adds a server-controlled integer `version` to contact
+responses, starting at 1. Contact `PATCH` requires the loaded version. A stale
+version returns `409` with refresh guidance, even when the submitted fields
+match current values. A valid no-op preserves the contact timestamp, version
+and audit events. A meaningful edit increments the contact version and records
+its protected audit event atomically. Contact edits do not increment the student
+profile version. Removal and restoration each advance the contact version, so
+an edit loaded before either transition cannot overwrite the restored contact.
+Creation rejects client-supplied versions, including nested contact creation.
+The `students.0007_contact_version` migration sets existing contacts to version
+1, including removed contacts, and is forward-only. Fence and retire older
+application writers before enabling this contract. Mixed-version rollout and
+recovery remain subject to 2.10-M verification.
+
+The local 002.10-C candidate over `bdec6cd` passed 162 backend tests on
+disposable PostgreSQL and 157 on SQLite, with five PostgreSQL-only skips.
+Frontend passed 91 tests, typecheck and build. Ruff, Django checks, migration
+drift, dependency consistency and Git diff checks passed. Database & Migrations
+verified the populated upgrade, rollback, constraint and PostgreSQL write races.
+Security & Tenant Isolation found no tenant, role or protected-audit blocker.
+Frontend & UX verified a synthetic two-session stale-conflict and explicit reload
+in Chrome; axe found zero violations on the tested conflict view at 360px.
+The candidate remains uncommitted and GitHub CI on it is unverified.
 
 `POST {contact_id}/remove/` returns `200` with `id`, `removed_at`, and
 `restore_until`. `GET removed/` lists contacts eligible for recovery with those

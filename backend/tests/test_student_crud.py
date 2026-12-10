@@ -219,7 +219,7 @@ def test_contacts_are_tenant_scoped_and_audited(school_data):
     contact_id = created.json()["id"]
     updated = client.patch(
         f"/api/v1/students/{brs_record.id}/emergency-contacts/{contact_id}/",
-        {"relationship": "Next of kin"},
+        {"version": 1, "relationship": "Next of kin"},
         format="json",
     )
 
