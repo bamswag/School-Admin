@@ -93,7 +93,8 @@ suite against the same implementation and initial regression: PostgreSQL 17.12
 166 passed and SQLite 161 passed with five PostgreSQL-only skips. Clean
 PostgreSQL migration through 0007, Django and migration drift checks passed.
 The final expanded privacy regression passed separately on both databases.
-GitHub CI remains unverified for this uncommitted candidate.
+The reviewed code and tests were published at `06cebd5`; GitHub CI for that
+revision remains unverified.
 
 #### 002.10-P consumer inventory and cutover status
 
