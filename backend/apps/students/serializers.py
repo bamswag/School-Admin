@@ -65,7 +65,6 @@ class ContactRecoverySerializer(serializers.ModelSerializer):
 
 
 class StudentRecordSerializer(serializers.ModelSerializer):
-    person_id = serializers.UUIDField(read_only=True)
     emergency_contacts = serializers.SerializerMethodField()
 
     def get_emergency_contacts(self, student):
@@ -78,7 +77,6 @@ class StudentRecordSerializer(serializers.ModelSerializer):
         model = StudentRecord
         fields = [
             "id",
-            "person_id",
             "student_number",
             "legal_first_name",
             "legal_middle_names",

@@ -62,6 +62,39 @@ CI & Release Verification independently tested local commit `06d1395d59b10dd1946
 
 ### Student listing pagination (002.5)
 
+#### 002.10-I central identifier compatibility inventory
+
+At `9dcbc3e`, the compact student list and deleted-student discovery omit the
+central `person_id`. The shared full-record serializer exposes it in student
+detail, creation, update, archive, archive restoration and deleted-student
+restoration responses. The central `Person` foreign key is an internal data
+relationship and must remain intact. Protected audit values use an allowlist
+that does not include that relationship.
+
+Repository searches and the Frontend & UX inventory found no frontend use of
+`person_id` or `personId`; school flows use the student record ID. The owner
+authorised the cutover for this synthetic, non-production project and is unaware
+of external consumers of the affected school endpoints. That is not independent
+proof that no external consumer exists. No known consumer was found in the
+repository. The candidate removes `person_id` from the shared full-record
+serializer while retaining the central foreign key and school record IDs.
+
+The synthetic regression failed before the serializer change and passed after
+it; it covers shared-person records across two schools, lifecycle responses,
+contacts and both history modes. Create and update reject `person` and
+`person_id`. A local full SQLite run passed 161 tests with five PostgreSQL-only
+skips; the final test-only extension passed separately. Ruff, Django checks,
+migration drift, dependency consistency and Git diff checks passed. Security
+& Tenant Isolation independently reported no in-scope disclosure blocker.
+Frontend & UX passed 91 tests, typecheck and build, and exercised the real
+candidate in synthetic Chrome across creation, editing, archive and recovery,
+and school switching. CI & Release Verification independently ran the full
+suite against the same implementation and initial regression: PostgreSQL 17.12
+166 passed and SQLite 161 passed with five PostgreSQL-only skips. Clean
+PostgreSQL migration through 0007, Django and migration drift checks passed.
+The final expanded privacy regression passed separately on both databases.
+GitHub CI remains unverified for this uncommitted candidate.
+
 #### 002.10-P consumer inventory and cutover status
 
 At baseline `988cdf5`, the repository's student list UI in `frontend/src/Students.tsx` requests `page` and consumes the paginated envelope. Student creation uses the same collection URL with `POST` and is a separate request contract. Student detail, history, contact, archive and deleted-student routes are separate consumers. The school-scope request helper accepts student API paths but does not itself parse list responses.
@@ -180,7 +213,7 @@ The `students.0007_contact_version` migration sets existing contacts to version
 application writers before enabling this contract. Mixed-version rollout and
 recovery remain subject to 2.10-M verification.
 
-The local 002.10-C candidate over `bdec6cd` passed 162 backend tests on
+The 002.10-C candidate published at `9dcbc3e` passed 162 backend tests on
 disposable PostgreSQL and 157 on SQLite, with five PostgreSQL-only skips.
 Frontend passed 91 tests, typecheck and build. Ruff, Django checks, migration
 drift, dependency consistency and Git diff checks passed. Database & Migrations
@@ -188,7 +221,8 @@ verified the populated upgrade, rollback, constraint and PostgreSQL write races.
 Security & Tenant Isolation found no tenant, role or protected-audit blocker.
 Frontend & UX verified a synthetic two-session stale-conflict and explicit reload
 in Chrome; axe found zero violations on the tested conflict view at 360px.
-The candidate remains uncommitted and GitHub CI on it is unverified.
+[GitHub CI](https://github.com/bamswag/School-Admin/actions/runs/48618725366)
+is in progress; its outcome is unverified.
 
 `POST {contact_id}/remove/` returns `200` with `id`, `removed_at`, and
 `restore_until`. `GET removed/` lists contacts eligible for recovery with those
