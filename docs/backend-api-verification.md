@@ -8,6 +8,130 @@ At `332cf6023382fbe819bf402526634dd89c98ab36` on macOS, the working tree contain
 
 GitHub [CI run 47813562402](https://github.com/bamswag/School-Admin/actions/runs/47813562402) at the same commit passed both jobs; the backend job log reports 150 PostgreSQL tests passed and Django, drift and Ruff checks passed. Frontend CI passed tests, typecheck and build; its test count was not independently extracted. Earlier independent reviews and browser results below are historical evidence, not rerun in this audit. Secondary browser, mixed-version failover, the 9A.3 revised-view PostgreSQL failure injection and the other limitations in §24.3 remain unverified. Manual screen-reader testing was not performed and is no longer required by owner decision.
 
+## 002.10-M mixed-version rehearsal — 12 December 2026
+
+**Disposition: synthetic prototype verification passed**, subject to the
+limits below; final Task 2.10 and live Gate 3 remain separate. See the
+[completed rehearsal](#completed-prototype-maintenance-rehearsal) below.
+
+**Earlier evidence, before the complete procedure:** Database & Migrations
+rehearsed a populated upgrade on disposable synthetic PostgreSQL 17 from old
+backend `2e1ff7398a971e21e1f9f091f19b3ab966deafd2` to
+`06cebd5ff1ec35ec37cf922c326a1dd97d411570`. The backend is unchanged in
+published `504cf2edeebb7f58fccf0fc311f141a979ba681b`. This is a database
+handoff, not a CI run or independent security sign-off.
+
+The old schema held six fictional students in two schools, including numbered
+and legacy identifiers, archived state, contacts and audit history. After
+`organisations.0002` and `students.0003`–`0007` were applied forward, comparisons
+of prior student, contact and audit columns found no differences. Both school
+number counters were 99, existing contact versions were 1, and legacy audit
+values and reasons remained absent. The new application issued `BRS-0100`,
+hid a deleted student with a 404, and recovered the same student with its
+removed contact, status and audit intact. PostgreSQL rejected contact version
+zero. Django system and migration-drift checks passed. No forward-only migration
+was reversed.
+
+A custom-format synthetic database dump was encrypted locally, decrypted and
+restored into a separate disposable database. The restored rows, counters and
+audit triggers were checked. A second dump captured a student while deletion
+was active; after restore, ordinary detail returned 404 and authorised recovery
+preserved Withdrawn status and the removed contact. This local exercise does
+not establish independent off-host backups, production-grade authenticated
+encryption or key custody, or live RTO/RPO. The synthetic CBC encryption used
+for this exercise is not a production backup recommendation.
+
+The old Django model, with owner database access, could read a logically deleted
+student and removed contact. This demonstrates ORM exposure, not an HTTP
+authorisation test. In a separate synthetic experiment a non-owner old role's
+CONNECT and table rights were revoked and its existing database session was
+terminated; that session failed and reconnect was denied while the owner could
+still query. This demonstrates the constructed database credential fence only.
+It does not demonstrate the actual deployment's ingress drain, process and
+credential inventory, privileged access controls, or prevention of old versions
+returning during recovery. Security reviewed the scripts but could not connect
+to the disposable database for an independent rerun. Old-writer counter,
+lifecycle and contact-version bypass and cross-school isolation after recovery
+remain unverified. Failed or unverified fencing blocks release.
+
+### Compatibility and recovery procedure
+
+This is an AD-08 rehearsal procedure, not evidence that a deployment implements
+these controls. The release owner must verify the actual deployment mechanisms.
+
+1. Identify every application version, reader, writer, database credential and
+   active session; notify affected users, protect unsaved work, close access and
+   drain active work. Establish and verify an encrypted recovery point and the
+   availability of the historical audit keys before proceeding.
+2. Fence old writers before the `organisations.0002` number-counter backfill;
+   retire incompatible readers and writers before contact removal and student
+   deletion are enabled. Fence older writers before `students.0005` protected
+   audit and `0007` contact-version enforcement. Verify actual process, traffic,
+   credential and existing-session controls, including that retired versions
+   cannot return. Restrict the audit runtime role from ownership, DDL, UPDATE,
+   DELETE and TRUNCATE of protected audit tables.
+3. On an isolated synthetic copy, seed a populated `2e1ff73` schema, retain
+   snapshots of existing student/contact/audit columns, apply migrations forward
+   with `06cebd5`, and compare snapshots, high-water counters, versions,
+   constraints, lifecycle visibility and audit. Run Django system and migration
+   drift checks. Exercise failure and recovery with only compatible code.
+4. Restore a verified recovery point into a separate isolated database, retaining
+   the matching audit keys. Check row and relationship integrity, hidden records,
+   tenant boundaries, counters, audit values and guards before reopening access.
+   If verification fails, keep traffic and old versions fenced; use an
+   independently tested compatible roll-forward or restore path. Do not reverse
+   forward-only migrations or restart an old reader against removed records.
+   Reopen writes only after the required sign-offs.
+
+The original synthetic scripts and dumps were retained at
+`/private/tmp/schooladmin-210m-review.UidbzUz9` on the rehearsal host; they are
+temporary and may disappear. No separate log was captured; command output is
+in the Database & Migrations chat. The scripts use synthetic credentials and are
+not a deployment runbook. Reproduction requires a fresh disposable PostgreSQL
+17 instance, isolated old/new Git snapshots, synthetic data and test-only keys;
+do not run the exposure or role-fencing experiments against shared databases.
+
+### Completed prototype maintenance rehearsal
+
+The owner authorised a maintenance-window procedure for the synthetic prototype
+using Docker and PostgreSQL. Database & Migrations ran the retained
+[procedure and scripts](../scripts/verification/210m/README.md) against fresh
+disposable PostgreSQL 17, with old backend `2e1ff73` and new backend `06cebd5`
+(identical to `504cf2e` under `backend/`). Existing populated-upgrade and
+restore evidence above applies to those same backend files. The current scripts
+are uncommitted; the hardened `old_bypass.py` SHA-256 is
+`b5efa8f15791bb456d63de28d31da1d6e5d7e868752027def416b8a700e1e052`.
+
+The controlled old Django process had a live connection using the separate
+`synthetic_old` role. The migration administrator revoked its database CONNECT
+and table and sequence privileges, including PUBLIC CONNECT, and terminated its
+session. Its next query failed. Attempts to use that credential for number,
+lifecycle and contact writes were denied at connection time before and after
+the forward migration and against the separately fenced restored database.
+Those probes cannot establish that an authorised old writer would enforce the
+new rules. The hardened probe also failed as intended when access was allowed
+or the error was unrelated. The new `synthetic_new` non-owner role, separate
+from the migration administrator and restricted to SELECT and INSERT on audit
+tables, issued and deleted a fictional student with protected audit. Following
+local dump, test-only encryption and restore, that role confirmed ordinary detail
+was hidden and recovered the student with audit preserved. Old access remained
+denied. The old process was separately stopped, and the disposable container
+was stopped. The written steps were rerun as controlled commands; the exit
+cleanup trap's failure path was not independently exercised.
+
+Security & Tenant Isolation independently exercised the constructed fence and
+restored database, verified denial of the old live session and reconnect, and
+confirmed that each tested school was denied the other school's records. A
+deleted student remained hidden; after authorised recovery the removed contact
+remained hidden and the foreign school was denied. Security signed off this
+synthetic prototype scope with no remaining in-scope blocker. The procedure
+controls the explicitly named old process, old PostgreSQL role and its sessions
+in one disposable cluster; it does not inventory arbitrary processes or fence
+owners/superusers. Application ingress drain, real deployment credentials,
+off-host recovery, production encryption and key custody, live RTO/RPO and
+Gate 3 remain unverified. The cleanup and security tests do not constitute a
+production deployment or approval.
+
 ## Demo session API
 
 Routes are under `/api/v1/auth/`. The backend uses Django session authentication. A session does not grant institution access on its own. Student requests still require an active institution membership matching `X-Organisation-Code`.
