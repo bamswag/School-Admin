@@ -8,6 +8,75 @@ At `332cf6023382fbe819bf402526634dd89c98ab36` on macOS, the working tree contain
 
 GitHub [CI run 47813562402](https://github.com/bamswag/School-Admin/actions/runs/47813562402) at the same commit passed both jobs; the backend job log reports 150 PostgreSQL tests passed and Django, drift and Ruff checks passed. Frontend CI passed tests, typecheck and build; its test count was not independently extracted. Earlier independent reviews and browser results below are historical evidence, not rerun in this audit. Secondary browser, mixed-version failover, the 9A.3 revised-view PostgreSQL failure injection and the other limitations in §24.3 remain unverified. Manual screen-reader testing was not performed and is no longer required by owner decision.
 
+## 002.10 final verification — 14 December 2026
+
+Candidate: published `27834731151400f64bd642e788275b9876533c13`; the
+documentation updates recording this evidence do not change application code.
+The synthetic prototype gate
+passed for the tested synthetic prototype, subject to the limitations below.
+
+- **GitHub and CI passed:** `origin/main` pointed to `2783473` when checked.
+  Both jobs in [Actions run 49164140454](https://github.com/bamswag/School-Admin/actions/runs/49164140454)
+  passed at that revision. PostgreSQL 17 backend: 166 tests passed, Django
+  check, migration drift and Ruff passed. Frontend: 91 tests, typecheck and
+  build passed. The workflow does not run the 2.10-M rehearsal.
+- **Backend passed:** Backend & API ran SQLite regression at `2783473`: 161
+  passed and five PostgreSQL-only tests skipped. The skips cover audit triggers
+  and PostgreSQL row locks. Local Django check, migration drift, Ruff and
+  `pip check` passed; pip reported only an unwritable-cache warning.
+- **Database passed:** Database & Migrations applied migrations through
+  `students.0007` on disposable PostgreSQL 17 and ran 42 focused protected-audit,
+  contact-version, deletion and validation tests. A PostgreSQL trigger forced
+  history-receipt inserts to fail: metadata and protected-value requests both
+  returned no-store 503 responses without the synthetic history value. After
+  removing the trigger, retry succeeded and recorded its receipt. The temporary
+  `receipt_failure.py` artifact had SHA-256
+  `fa9611b4455fcfba73d709761b75a4bafea0b034cf5892446f29d8459666f953`;
+  it is ephemeral, and the detailed command output remains in the Database &
+  Migrations chat. Previously recorded 2.10-M evidence applies because backend
+  files match `06cebd5`.
+- **Security passed for synthetic scope:** independent focused SQLite checks
+  passed 68 with three PostgreSQL-only skips, plus 14 authentication and
+  permission checks. The review found no blocker in tested tenant, role, field,
+  removed-record or protected-history boundaries. Matching earlier PostgreSQL
+  and mixed-version evidence remains applicable.
+- **Frontend passed within the tested Chrome scope:** Frontend & UX ran 91 tests,
+  typecheck and build at `2783473`. In Chrome 159 against synthetic Django and
+  Vite at 360px, creation, detail, editing, archive and restore, deletion and
+  recovery, and school switching passed. Checked responses retained school IDs
+  and omitted `person_id`. Revoking membership or clearing the session before
+  archive restoration produced 403 and cleared the previous school's record and
+  form. Keyboard Enter operated search, record selection, restore and submit;
+  axe 4.14.1 reported zero violations on the tested archive restore form at 360px.
+  The initial revocation assertion confused two synthetic students with the
+  same name; the corrected school-specific number and form assertions passed.
+- **Non-Chromium Safari lifecycle passed within the observed scope:** Frontend
+  & UX subsequently used Safari 26.6.2 manually against isolated synthetic
+  Django/SQLite and Vite at `2783473`. Writer login, create, single-term search,
+  detail, edit, archive/restore, deletion/recovery and school switch passed;
+  the same school number survived recovery, previous-school data cleared on
+  switch, and the read-only user lacked writer/history controls and could not
+  access the deleted-record route. Keyboard was used for the birth date and
+  native selections. At 390×844, the list, search, table, pagination and school
+  selector were visually within the viewport. The full keyboard-only journey,
+  automated accessibility/overflow measurement and wider narrow-screen forms
+  were not tested in Safari. Browser revocation was interrupted by an unavailable
+  Safari window; the separate Chrome revocation check above passed. Server-side
+  session invalidation returned Safari to sign-in, but an actual 60-minute idle
+  period was not tested. Safari WebDriver was not used.
+- **Combined-name search limitation:** In
+  Safari the exact synthetic two-word name `Safari Synthetic` returned no
+  results while `Safari` returned the record. The backend searches the complete
+  query within individual name fields, rather than joining them. Roadmap &
+  Decisions determined that the current Task 002 contract does not specifically
+  define full-name token matching; authorised combined filters are scheduled as
+  a post-2.10 advanced search slice. This remains a limitation, not a confirmed
+  Task 002 defect or authorisation for expanded search.
+- **CI & Release Verification local checks passed:** Django system check,
+  migration drift, Ruff, `pip check`, Compose configuration validation and
+  `git diff --check`. The synthetic prototype does not establish production
+  security, legal-hold enforcement, live-data approval or Gate 3.
+
 ## 002.10-M mixed-version rehearsal — 12 December 2026
 
 **Disposition: synthetic prototype verification passed**, subject to the
@@ -98,8 +167,8 @@ using Docker and PostgreSQL. Database & Migrations ran the retained
 [procedure and scripts](../scripts/verification/210m/README.md) against fresh
 disposable PostgreSQL 17, with old backend `2e1ff73` and new backend `06cebd5`
 (identical to `504cf2e` under `backend/`). Existing populated-upgrade and
-restore evidence above applies to those same backend files. The current scripts
-are uncommitted; the hardened `old_bypass.py` SHA-256 is
+restore evidence above applies to those same backend files. The rehearsal scripts
+were published at `2783473`; the hardened `old_bypass.py` SHA-256 is
 `b5efa8f15791bb456d63de28d31da1d6e5d7e868752027def416b8a700e1e052`.
 
 The controlled old Django process had a live connection using the separate
