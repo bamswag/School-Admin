@@ -78,6 +78,23 @@ it.each(["institution_admin", "admin_staff", "read_only"])("shows authorised stu
   expect(wasRequested(list + student.id + "/", "NORTH")).toBe(true);
 });
 
+it("groups the full student profile and writer actions into labelled sections", async () => {
+  window.history.replaceState(null, "", route + "/" + student.id);
+  fetchMock.mockResolvedValueOnce(session([north])).mockResolvedValueOnce(Response.json({
+    ...student, legal_middle_names: "Morgan", date_of_birth: "2004-01-02", version: 3,
+    email: "student@example.invalid", city: "Exampletown", gender: null, emergency_contacts: [],
+  }));
+  render(<App />);
+  await screen.findByRole("heading", { name: "Avery Morgan Example" });
+  const information = screen.getByRole("region", { name: "Student information" });
+  expect(information.textContent).toContain("Morgan");
+  expect(information.textContent).toContain("Exampletown");
+  expect(information.textContent).toContain("Gender");
+  expect(information.textContent).toContain("Not provided");
+  expect(screen.getByRole("region", { name: "Record activity" }).textContent).toContain("History");
+  expect(screen.getByRole("region", { name: "Emergency contacts" })).toBeTruthy();
+});
+
 it("resets to page one when status changes and keeps the other filters", async () => {
   fetchMock.mockResolvedValueOnce(session())
     .mockResolvedValueOnce(page([student], { count: 26, next: "?page=2" }))

@@ -6,6 +6,11 @@ The [master plan](../School%20Admin%20Project%20Master%20Plan.md) is the authori
 
 - The owner removed screen-reader-specific work and testing from current and future task and release requirements. Other accessibility checks remain in scope. Earlier unperformed checks remain historical evidence; this decision does not establish conformance. See the [owner decision](../School%20Admin%20Project%20Decisions.md#owner-decision--screen-reader-specific-work-7-december-2026) and [current roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap).
 
+## Feature 3.2 desktop profile — owner decision
+
+- The owner approved the Feature 3.2 designs, scope and implementation: show all existing profile fields and record actions in clearly labelled sections; mobile-specific development is out of scope. Preserve current permissions, tenant isolation, save conflicts, contacts and lifecycle workflows. No commit, push or deployment is authorised. See the [decision](../School%20Admin%20Project%20Decisions.md#owner-decision--feature-32-desktop-profile-and-record-management) and [brief](features/3.2-student-profile-record-management.md).
+- The owner subsequently requested an optional gender dropdown with Male, Female, Other and blank choices. Preserve previously stored values without silently changing them; this UI decision does not by itself change API validation or the database schema.
+
 ## Feature 3.1 contact access — latest owner decision
 
 - The owner removed the Contact column from the student-record table and confirmed that all authorised school staff, including read-only staff, may view student contact details in the authorised profile, subject to existing and future field/record visibility rules. No list API expansion is implied. Feature 3.1 implementation is approved; other Task 003 work remains on hold. See the [decision](../School%20Admin%20Project%20Decisions.md#owner-decision--feature-31-profile-contact-access).
@@ -16,7 +21,7 @@ The [master plan](../School%20Admin%20Project%20Master%20Plan.md) is the authori
 
 ## Section 3 planning inventory (22 December 2026)
 
-- The owner approved the proposed 3.1–3.10 inventory and SRA planning direction for documentation only. The [central register](../School%20Admin%20Project%20Master%20Plan.md#central-feature-register--section-3-sra-administrative-mvp) records priorities and dependencies. No individual feature implementation is authorised; the 3.1 design direction was subsequently approved and Contact/logo choices clarified; Task 003 remains on hold. See the [decision](../School%20Admin%20Project%20Decisions.md#owner-planning-decision--section-3-sra-mvp-inventory-22-december-2026).
+- The owner approved the proposed 3.1–3.10 inventory and SRA planning direction for documentation only. The [central register](../School%20Admin%20Project%20Master%20Plan.md#central-feature-register--section-3-sra-administrative-mvp) records priorities and dependencies. That planning decision did not authorise implementation; Feature 3.1 was subsequently authorised as recorded above, while other features remain subject to separate approval. See the [decision](../School%20Admin%20Project%20Decisions.md#owner-planning-decision--section-3-sra-mvp-inventory-22-december-2026).
 
 ## Workflow V2 (18 December 2026)
 

@@ -45,6 +45,7 @@ it("opens the form from the list, sends one scoped POST and opens the assigned r
   await screen.findByText("No students to display for this institution.");
   fireEvent.click(screen.getByRole("link", { name: "New student" }));
   await screen.findByRole("heading", { name: "New student" });
+  expect(screen.getByRole("textbox", { name: "Gender" })).toBeTruthy();
   fill();
   submit();
   submit();

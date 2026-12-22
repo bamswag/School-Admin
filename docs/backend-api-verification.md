@@ -2,6 +2,34 @@
 
 This record includes historical API checkpoints and the 002.9B/002.9C-S contracts. On 7 December 2026 GitHub `main` was verified at `332cf6023382fbe819bf402526634dd89c98ab36`, including commits `06d1395` and `601d14d`. Publication and CI are not production approval; see the [master plan roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for acceptance and remaining checks.
 
+## Feature 3.1 student records workspace — 22 December 2026
+
+Published implementation: `c8139bd7a82ba590020664ab9cd89d1f5ed4be55`.
+The frontend offers table and card presentations of the same paginated school-scoped
+results. Search, status (`active`, `completed`, `withdrawn`), archived inclusion
+for writers, and page size apply to the shared request; changes to these filters
+reset the page. Both presentations link to the authorised student profile. The
+compact list remains limited to student ID, school student number, name and
+status; it does not expose contact details or the central person ID. Profile
+contact visibility remains subject to the existing school and role rules. The
+API and pagination contract below is unchanged by this frontend feature.
+
+Feature Implementation reported 97 frontend tests, typecheck and build, 29
+focused backend isolation tests and a diff check passing for the published
+change. The added synthetic isolation test covers own-school profile email and
+phone for institution administrators, administrative staff and read-only
+staff, foreign record denial, compact-list omission and revoked membership.
+Testing separately reported 97 frontend tests, typecheck/build, 164 SQLite
+backend tests with five PostgreSQL-only skips, Ruff, Django and drift checks on
+the reviewed candidate, and an independent security review found no in-scope
+tenant, role or disclosure blocker. The six reviewed App, Students, Students
+test, CSS, isolation-test and logo blobs match `c8139bd`; this blob comparison
+does not itself rerun those checks. Independent live-browser and PostgreSQL
+verification of this candidate were not reported. At the publication handoff,
+GitHub Actions had no run listed; current CI outcome and owner visual acceptance
+remain unverified. Publication alone is not acceptance. This record does not
+establish live-data or public-logo approval.
+
 ### Current verification resolution — 15 December 2026
 
 GitHub `main` was verified at `ac1619b`; [CI run 49399596618](https://github.com/bamswag/School-Admin/actions/runs/49399596618) succeeded. Final synthetic prototype evidence at `2783473` includes PostgreSQL receipt-failure injection, Chrome revocation/expiry and Safari main lifecycle; see [final verification](#00210-final-verification--14-december-2026). Earlier statements below that checks or CI were unverified describe their historical checkpoints, not current final-gate status. Actual 60-minute elapsed browser expiry and Safari-specific revocation remain unverified as recorded there; live deployment remains gated.

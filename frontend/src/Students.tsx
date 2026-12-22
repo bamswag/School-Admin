@@ -235,29 +235,24 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
       draft={draft} detailPath={detailPath} follow={follow} onSaved={onSaved} />;
   }
   const fields = student && [
-    ["Student number", student.student_number],
-    ["Version", student.version],
-    ["Status", student.status && statusLabels[student.status]],
-    ["Date of birth", student.date_of_birth],
-    ["Gender", student.gender],
-    ["Nationality", student.nationality],
-    ["Email address", student.email],
-    ["Phone number", student.phone],
-    ["Address", [student.address_line_1, student.address_line_2, student.city, student.region,
-      student.postcode, student.country].filter(Boolean).join(", ")],
-  ];
+    ["Legal first name", "legal_first_name"], ["Legal middle names", "legal_middle_names"],
+    ["Legal last name", "legal_last_name"], ["Student number", "student_number"],
+    ["Version", "version"], ["Date of birth", "date_of_birth"], ["Gender", "gender"],
+    ["Nationality", "nationality"], ["Email address", "email"], ["Phone number", "phone"],
+    ["Address line 1", "address_line_1"], ["Address line 2", "address_line_2"],
+    ["Town or city", "city"], ["Region", "region"], ["Postcode", "postcode"], ["Country", "country"],
+  ] as const;
   return (
-    <>
+    <div className="profile-workspace">
       <a className="back-link" href={studentsPath} onClick={(event) => follow(event, studentsPath)}>Back to students</a>
+      <p className="profile-eyebrow">Student profile · {institution}</p>
       <div className="students-title">
         <h1 ref={heading} tabIndex={-1}>{student ? studentName(student) : "Student record"}</h1>
         <div className="create-actions">
           {canEdit && !lifecycleLocked && <a href={detailPath + "/edit"} onClick={(event) => follow(event, detailPath + "/edit")}>Edit student</a>}
-          {student && canCreate && !lifecycleLocked &&
-            <a href={detailPath + "/history"} onClick={(event) => follow(event, detailPath + "/history")}>History</a>}
         </div>
       </div>
-      <p>{institution}</p>
+      <p className="profile-intro">Review this student record, contacts and record actions.</p>
       {student && editing && !canEdit && !student.archived_at &&
         <p role="status">You do not have permission to edit this student.</p>}
       {!result && !missing && <p role="status">Loading student record…</p>}
@@ -269,13 +264,23 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
       )}
       {student?.archived_at && <p>Archived record</p>}
       {student && notice && <p role="status">{notice}</p>}
-      {fields && (
-        <dl className="student-detail">
-          {fields.filter(([, value]) => Boolean(value)).map(([label, value]) => (
-            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+      {student && <div className="profile-identity"><strong>{studentName(student)}</strong><span>{student.student_number}</span>
+        {student.status && <span className={`student-status status-${student.status}`}>{statusLabels[student.status] ?? student.status}</span>}</div>}
+      {fields && <div className="profile-layout"><section className="profile-panel profile-information" aria-labelledby="student-information-heading">
+        <h2 id="student-information-heading">Student information</h2><dl className="student-detail">
+          {fields.filter(([, key]) => key in student!).map(([label, key]) => (
+            <div key={label}><dt>{label}</dt><dd>{student![key] || "Not provided"}</dd></div>
           ))}
-        </dl>
-      )}
+        </dl></section>
+        <div className="profile-side"><div inert={lifecycleLocked}>
+          <EmergencyContacts scope={scope} studentId={student!.id}
+            initialContacts={student!.emergency_contacts ?? []} canManage={canCreate && !student!.archived_at} draft={draft} />
+        </div>
+        {canCreate && !lifecycleLocked && <section className="profile-panel" aria-labelledby="record-activity-heading">
+          <h2 id="record-activity-heading">Record activity</h2>
+          <p>Change history is available to authorised school writers.</p>
+          <a href={detailPath + "/history"} onClick={(event) => follow(event, detailPath + "/history")}>History</a>
+        </section>}</div></div>}
       {student && canEdit && (student.status === "active" || student.status === "completed" || student.status === "withdrawn") &&
         <StudentLifecycle scope={scope} studentId={student.id} status={student.status} version={student.version} draft={draft}
           onLock={locked => {
@@ -302,10 +307,6 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
             setLifecycleLocked(false);
             retry();
           }} />}
-      {student && <div inert={lifecycleLocked}>
-        <EmergencyContacts scope={scope} studentId={student.id}
-          initialContacts={student.emergency_contacts ?? []} canManage={canCreate && !student.archived_at} draft={draft} />
-      </div>}
-    </>
+    </div>
   );
 }

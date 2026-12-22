@@ -55,7 +55,7 @@ Each entry records the current state, impact and action; its milestone is a reco
 
 ### Finding 5 — Documentation consistency
 
-- **Current state / evidence:** The 15 December documentation reconciliation updates the identified live status, pagination, backlog and README references. Historical checkpoint wording remains labelled by revision; verify any further drift against §24.3. [§24.3](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap).
+- **Current state / evidence:** The 15 December reconciliation updated the then-current references. On 22 December, Feature 3.1 was published at `c8139bd`; the README and backlog technical descriptions were reconciled locally with the [workspace contract](backend-api-verification.md#feature-31-student-records-workspace--22-december-2026). The central register and other master-plan status statements require Roadmap Organisation's reconciliation. Historical checkpoint wording remains revision-labelled. [§24.3](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap).
 - **Missing and consequence:** Agents may repeat completed work or rely on obsolete contracts.
 - **Recommended action:** Maintain live status through Roadmap Organisation while preserving dated history; review future drift against current evidence.
 - **Dependencies / milestone:** Roadmap owner; evidence revisions; Demo.

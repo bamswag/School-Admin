@@ -145,9 +145,11 @@ export function StudentEdit({ student, scope, institution, heading, draft, detai
   }
 
   return (
-    <>
+    <div className="profile-workspace profile-edit">
       <h1 ref={heading} tabIndex={-1}>Edit student</h1>
       <p>{institution} · Student number {student.student_number} · Version {base.version}</p>
+      <p className="profile-intro">Changes are saved only when you choose Save Changes.</p>
+      <div className="profile-edit-layout"><div className="profile-panel">
       {error && <p className="feedback" role="alert" ref={feedback} tabIndex={-1}>{error.message}</p>}
       {conflict?.canReview && (
         <section className="edit-review" aria-label="Latest student version">
@@ -177,13 +179,19 @@ export function StudentEdit({ student, scope, institution, heading, draft, detai
           draft.current = changed ? "dirty" : "empty";
           setDirty(changed);
         }}>
-        <StudentFields key={formRevision} disabled={!!busy || !!conflict} values={base} errors={error?.fields} />
+        <StudentFields key={formRevision} disabled={!!busy || !!conflict} values={base} errors={error?.fields} genderSelect />
         <div className="create-actions">
           <button type="submit" disabled={!dirty || !!busy || !!conflict}>Save Changes</button>
           <a href={detailPath} onClick={(event) => follow(event, detailPath)}>Cancel</a>
         </div>
       </form>
       {busy && <p role="status">{busy === "saving" ? "Saving changes…" : "Loading the latest version…"}</p>}
-    </>
+      </div><aside className="profile-panel edit-safeguards" aria-label="Editing safeguards">
+        <h2>Editing safeguards</h2>
+        <p><strong>Explicit save</strong><br />Your changes are not saved automatically.</p>
+        <p><strong>Version check</strong><br />Review the latest version if this record changes.</p>
+        <p><strong>Archived records</strong><br />Archived records are read-only until restored.</p>
+      </aside></div>
+    </div>
   );
 }

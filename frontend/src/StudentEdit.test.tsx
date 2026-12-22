@@ -19,6 +19,52 @@ const enterEmail = (value: string) => fireEvent.change(email(), { target: { valu
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 const patchCalls = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
 
+it.each(["Male", "Female", "Other", ""])("saves the optional gender selection %s", async value => {
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(Response.json({ ...student, gender: "Previous value" }))
+    .mockResolvedValueOnce(Response.json({ ...student, gender: value, version: 2 }))
+    .mockResolvedValueOnce(Response.json({ ...student, gender: value, version: 2 }));
+  render(<App />);
+  const gender = await screen.findByRole("combobox", { name: "Gender" });
+  expect((gender as HTMLSelectElement).value).toBe("Previous value");
+  fireEvent.change(gender, { target: { value } });
+  save();
+  await screen.findByText("Changes saved. Version 2.");
+  expect(JSON.parse(String(patchCalls()[0][1]?.body))).toEqual({ gender: value, version: 1 });
+});
+
+it("preserves a non-listed gender when saving other changes and through a stale conflict", async () => {
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(Response.json({ ...student, gender: "Historic value" }))
+    .mockResolvedValueOnce(Response.json({ detail: "The student record was changed by another user. Refresh the record and try again." }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ ...student, gender: "Historic value", version: 2, email: "winner@example.invalid" }));
+  render(<App />);
+  const gender = await screen.findByRole("combobox", { name: "Gender" }) as HTMLSelectElement;
+  expect(gender.value).toBe("Historic value");
+  enterEmail("draft@example.invalid");
+  save();
+  await screen.findByText(/Someone else saved a newer version/);
+  expect(JSON.parse(String(patchCalls()[0][1]?.body))).toEqual({ email: "draft@example.invalid", version: 1 });
+  expect(gender.value).toBe("Historic value");
+  fireEvent.click(screen.getByRole("button", { name: "Review latest version" }));
+  await screen.findByText("Latest saved: winner@example.invalid");
+  expect(gender.value).toBe("Historic value");
+});
+
+it("preserves a selected gender draft when a save conflicts", async () => {
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(Response.json({ ...student, gender: "" }))
+    .mockResolvedValueOnce(Response.json({ detail: "The student record was changed by another user. Refresh the record and try again." }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ ...student, gender: "Female", version: 2 }));
+  render(<App />);
+  const gender = await screen.findByRole("combobox", { name: "Gender" }) as HTMLSelectElement;
+  expect(gender.value).toBe("");
+  fireEvent.change(gender, { target: { value: "Other" } });
+  save();
+  await screen.findByText(/Someone else saved a newer version/);
+  expect(gender.value).toBe("Other");
+  fireEvent.click(screen.getByRole("button", { name: "Review latest version" }));
+  await screen.findByText("Latest saved: Female");
+  expect(gender.value).toBe("Other");
+});
+
 beforeEach(() => {
   window.history.replaceState(null, "", detail + "/edit");
   document.cookie = "csrftoken=edit-token; Path=/";

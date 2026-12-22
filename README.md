@@ -12,10 +12,10 @@ Task 001 and Task 002 are complete within their verified synthetic-prototype sco
 - Demo session login and logout, CSRF protection, active membership checks, and a 60-minute idle timeout.
 - Idempotent synthetic seed command for BRS, SRA, NHC, The National Stud, BHA, demo role accounts, and one fictional student per school.
 - React demo sign-in, protected dashboard, institution switching, and sign-out.
-- Searchable student table and details, staff creation with permanent school IDs, versioned edit forms, and 48-hour emergency-contact recovery. The student list uses server pagination with a default of 25 and a choice of 25 or 50 per page.
+- Searchable student table and card views with status filtering, record links and details, staff creation with permanent school IDs, versioned edit forms, and 48-hour emergency-contact recovery. The student list uses server pagination with a default of 25 and a choice of 25 or 50 per page. See the [workspace contract](docs/backend-api-verification.md#feature-31-student-records-workspace--22-december-2026) for scope and verification boundaries.
 - Local PostgreSQL Compose service and CI checks.
 
-**Next direction:** Prepare an SRA-focused administrative demonstration, planned for 5 January 2027 with Hannah (owner-provided date), and refine a later evaluation MVP with stakeholder feedback. Figma designs are proposals, not implemented screens. No real SRA data or institutional adoption is authorised. Task 003 and new features remain on hold pending explicit owner approval.
+**Next direction:** Prepare an SRA-focused administrative demonstration, planned for 5 January 2027 with Hannah (owner-provided date), and refine a later evaluation MVP with stakeholder feedback. Features 3.1 and 3.2 are separately owner-authorised; consult the [central register](<School Admin Project Master Plan.md#central-feature-register--section-3-sra-administrative-mvp>) for current implementation, verification and acceptance. Other Task 003 features require separate approval. No real SRA data or institutional adoption is authorised.
 
 ## Project roadmap and chats
 
@@ -32,7 +32,7 @@ The [Task 002 roadmap in the master plan](<School Admin Project Master Plan.md#2
 
 See the [feature development workflow](docs/feature-development-workflow.md) for approvals, Git reporting and independent-review safeguards.
 
-Before changing the repository, follow [AGENTS.md](AGENTS.md): read the [project-wide safety rules](<School Admin Project Master Plan.md#04-project-wide-safety-and-task-reading>), current roadmap entry and next handoff, and the requirements, [approved decisions](<School Admin Project Decisions.md>), contracts and gates relevant to your task. Expand reading for affected areas or uncertainty; use this README for setup when needed. The [documentation index](<School Admin Project Master Plan.md#05-document-navigation>) links to the full authoritative references, task briefs and handoffs. Use the named lead and verify prerequisites. Task 003 remains on hold.
+Before changing the repository, follow [AGENTS.md](AGENTS.md): read the [project-wide safety rules](<School Admin Project Master Plan.md#04-project-wide-safety-and-task-reading>), current roadmap entry and next handoff, and the requirements, [approved decisions](<School Admin Project Decisions.md>), contracts and gates relevant to your task. Expand reading for affected areas or uncertainty; use this README for setup when needed. The [documentation index](<School Admin Project Master Plan.md#05-document-navigation>) links to the full authoritative references, task briefs and handoffs. Use the named lead and verify prerequisites. Other Task 003 features require separate approval.
 
 ## Local setup
 
@@ -85,6 +85,7 @@ Django at `127.0.0.1:8000` so session and CSRF cookies stay same-origin.
 institution shell. Choose an active institution from the switcher. Reloading
 restores the server session and selects the first authorised institution.
 Open **Students** to search and page through records for the selected school.
+Use the status filter and table/card buttons to view the same scoped results; selecting a student or **View record** opens the authorised profile. The table and cards do not show contact details. The supplied SRA logo appears on the SRA records workspace; public use requires applicable institutional permission and must not imply endorsement.
 The list is at `/app/students` and read-only details are at `/app/students/:id`.
 Authorised staff can create, edit and manage emergency contacts from the Students area.
 Authorised writers can restore archived students with a chosen status and recover deleted students within 48 hours. The separate privileged platform deletion path remains deferred; consult the roadmap for acceptance and verification status.

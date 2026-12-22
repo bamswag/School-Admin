@@ -32,10 +32,11 @@ export function fieldErrors(body: unknown) {
   return errors;
 }
 
-export function StudentFields({ values = {}, errors = {}, disabled }: {
+export function StudentFields({ values = {}, errors = {}, disabled, genderSelect = false }: {
   values?: StudentValues;
   errors?: Record<string, string>;
   disabled: boolean;
+  genderSelect?: boolean;
 }) {
   function group(legend: string, fields: readonly StudentField[], required = false) {
     return (
@@ -47,8 +48,18 @@ export function StudentFields({ values = {}, errors = {}, disabled }: {
           return (
             <div className="create-field" key={name}>
               <label htmlFor={name}>{label}</label>
-              <input id={name} name={name} type={type} required={required} defaultValue={values[name] ?? ""}
-                aria-invalid={message ? true : undefined} aria-describedby={message ? errorId : undefined} />
+              {name === "gender" && genderSelect ? (
+                <select id={name} name={name} defaultValue={values.gender ?? ""}
+                  aria-invalid={message ? true : undefined} aria-describedby={message ? errorId : undefined}>
+                  <option value="">Not specified</option>
+                  {values.gender && !["Male", "Female", "Other"].includes(values.gender) &&
+                    <option value={values.gender}>{values.gender} (previous value)</option>}
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              ) : <input id={name} name={name} type={type} required={required} defaultValue={values[name] ?? ""}
+                aria-invalid={message ? true : undefined} aria-describedby={message ? errorId : undefined} />}
               {message && <p id={errorId} className="feedback">{message}</p>}
             </div>
           );

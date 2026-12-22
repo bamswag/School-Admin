@@ -216,3 +216,41 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
 .history-values caption { text-align: left; font-weight: 650; margin: 0.5rem 0; }
 .history-values td, .history-values th { text-align: left; padding: 0.35rem; border: 1px solid #ccd5ce; }
 .history-values td { white-space: pre-wrap; }
+
+/* Profile and editor use the same workspace palette as the student list. */
+.profile-workspace { max-width: 76rem; margin-inline: auto; min-width: 0; }
+.profile-workspace h1 { font-size: clamp(2rem, 3vw, 2.65rem); }
+.profile-workspace h2 { margin: 0 0 1rem; font-size: 1.2rem; }
+.profile-eyebrow, .profile-intro { color: #b4cce5; }
+.profile-eyebrow { margin: 0 0 0.5rem; }
+.profile-intro { margin: 0.25rem 0 1.5rem; }
+.profile-workspace .students-title a { padding: 0.5rem 1rem; border-radius: 0.45rem; background: #72daff; color: #061a2d; font-weight: 650; text-decoration: none; }
+.profile-identity, .profile-panel, .profile-workspace .contacts, .profile-workspace .student-lifecycle { background: #101f35; border: 1px solid #2b4764; border-radius: 0.75rem; padding: 1.4rem; }
+.profile-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem 1.25rem; margin-bottom: 1rem; }
+.profile-identity strong { flex-basis: 100%; font-size: 1.4rem; }
+.profile-layout, .profile-edit-layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(18rem, 1fr); gap: 1rem; align-items: start; }
+.profile-side { display: grid; gap: 1rem; min-width: 0; }
+.profile-workspace .student-detail { max-width: none; background: transparent; margin: 0; }
+.profile-workspace .student-detail div { display: grid; grid-template-columns: minmax(8rem, 0.8fr) minmax(0, 1.2fr); gap: 0.75rem; padding: 0.8rem 0; border-color: #29445f; }
+.profile-workspace .student-detail dt { color: #b4cce5; }
+.profile-workspace .contacts, .profile-workspace .student-lifecycle { max-width: none; margin: 0; }
+.profile-workspace .student-lifecycle { margin-top: 1rem; }
+.profile-workspace .contact-list { padding: 0; list-style: none; }
+.profile-workspace .contact-list li { background: #132941; border-color: #315d83; border-radius: 0.4rem; margin-block: 0.5rem; }
+.profile-workspace button { color: #061a2d; background: #72daff; border-color: #72daff; }
+.profile-workspace button.secondary { color: #d9e9f7; background: #142c47; border-color: #4b6e90; }
+.profile-workspace button:disabled { opacity: 0.6; }
+.profile-workspace .student-create { max-width: none; margin: 0; }
+.profile-edit-layout { grid-template-columns: minmax(0, 3fr) minmax(15rem, 1fr); }
+.profile-edit .student-create fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem; border-color: #315d83; }
+.profile-edit .student-create legend { color: #d9e9f7; }
+.profile-edit .student-create input, .profile-edit .student-create select { width: 100%; margin: 0.25rem 0 0; }
+.profile-edit .feedback[role="alert"] { padding: 1rem; background: #402a2b; border: 1px solid #865344; border-radius: 0.5rem; }
+.profile-edit .edit-review .student-detail div { grid-template-columns: minmax(7rem, 1fr) repeat(2, minmax(0, 1.5fr)); }
+.edit-safeguards p { color: #b4cce5; border-bottom: 1px solid #29445f; padding-bottom: 1rem; }
+.edit-safeguards strong { color: #83d9ff; }
+@media (max-width: 760px) {
+  .profile-layout, .profile-edit-layout { grid-template-columns: minmax(0, 1fr); }
+  .profile-edit .student-create fieldset { grid-template-columns: minmax(0, 1fr); }
+  .profile-edit .edit-review .student-detail div { grid-template-columns: minmax(0, 1fr); }
+}

@@ -258,12 +258,12 @@ export default function App() {
   }
 
   return (
-    <div className={view.page === "workspace" && current && route && !route.id && !route.create && !route.deleted ? "records-shell" : undefined}>
+    <div className={view.page === "workspace" && current && route && !route.create && !route.deleted && !route.history ? "records-shell" : undefined}>
       <a className="skip-link" href="#main">Skip to main content</a>
       <header className="masthead">
         <div className="masthead-inner">
           <div>
-            {view.page === "workspace" && current?.organisation.code === "SRA" && route && !route.id && !route.create && !route.deleted &&
+            {view.page === "workspace" && current?.organisation.code === "SRA" && route && !route.create && !route.deleted && !route.history &&
               <img className="records-logo" src={sraLogo} alt="Scottish Racing Academy" />}
             <p className="brand">Horseracing Student Records</p>
             <p className="notice">Synthetic data only — not production ready</p>
