@@ -42,6 +42,75 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("shares scoped status, search and pagination between table and card views", async () => {
+  fetchMock.mockResolvedValueOnce(session())
+    .mockResolvedValueOnce(page([student], { count: 26, next: "?page=2" }))
+    .mockResolvedValueOnce(page([student], { count: 26, next: "?page=2" }))
+    .mockResolvedValueOnce(page([student], { count: 26, next: "?page=2" }))
+    .mockResolvedValueOnce(page([southStudent], { count: 26, previous: "?page=1" }));
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  fireEvent.change(screen.getByLabelText("Student status"), { target: { value: "active" } });
+  await screen.findByRole("link", { name: "Avery Example" });
+  fireEvent.change(screen.getByLabelText("Search students"), { target: { value: "Avery" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await screen.findByRole("link", { name: "Avery Example" });
+  fireEvent.click(screen.getByRole("button", { name: "Card view" }));
+  expect(screen.queryByRole("table", { name: "Students" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Avery Example" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByRole("link", { name: "Robin Example" });
+  expect(wasRequested(list + "?page=2&page_size=25&q=Avery&status=active", "NORTH")).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Table view" }));
+  expect(screen.getByRole("table", { name: "Students" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Robin Example" })).toBeTruthy();
+});
+
+it.each(["institution_admin", "admin_staff", "read_only"])("shows authorised student contact details in the profile for %s", async role => {
+  window.history.replaceState(null, "", route + "/" + student.id);
+  fetchMock.mockResolvedValueOnce(session([{ ...north, role }]))
+    .mockResolvedValueOnce(Response.json({ ...student, version: 1, email: "student@example.invalid", phone: "+440000000001" }));
+  render(<App />);
+  await screen.findByRole("heading", { name: "Avery Example" });
+  expect(screen.getByText("student@example.invalid")).toBeTruthy();
+  expect(screen.getByText("+440000000001")).toBeTruthy();
+  if (role === "read_only") expect(screen.queryByRole("link", { name: "Edit student" })).toBeNull();
+  expect(wasRequested(list + student.id + "/", "NORTH")).toBe(true);
+});
+
+it("resets to page one when status changes and keeps the other filters", async () => {
+  fetchMock.mockResolvedValueOnce(session())
+    .mockResolvedValueOnce(page([student], { count: 26, next: "?page=2" }))
+    .mockResolvedValueOnce(page([southStudent], { count: 26, previous: "?page=1" }))
+    .mockResolvedValueOnce(page([], { count: 0 }));
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByRole("link", { name: "Robin Example" });
+  fireEvent.change(screen.getByLabelText("Student status"), { target: { value: "withdrawn" } });
+  await screen.findByText("No students match your filters.");
+  expect(wasRequested(list + "?page=1&page_size=25&status=withdrawn", "NORTH")).toBe(true);
+});
+
+it("discards a delayed filtered card response when changing institutions", async () => {
+  let finish!: (response: Response) => void;
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page())
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce(session()).mockResolvedValueOnce(page([southStudent]));
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  fireEvent.click(screen.getByRole("button", { name: "Card view" }));
+  fireEvent.change(screen.getByLabelText("Student status"), { target: { value: "completed" } });
+  await screen.findByText("Loading students…");
+  fireEvent.change(screen.getByLabelText("Institution"), { target: { value: "SOUTH" } });
+  await screen.findByRole("link", { name: "Robin Example" });
+  await act(async () => finish(page([student])));
+  expect(screen.queryByText("Avery Example")).toBeNull();
+  expect(fetchMock.mock.calls[2][1]?.signal?.aborted).toBe(true);
+  expect((screen.getByLabelText("Student status") as HTMLSelectElement).value).toBe("");
+  expect(screen.queryByRole("link", { name: "New student" })).toBeNull();
+});
+
 it("changes page size, returns to page one, and preserves search and archive filters", async () => {
   fetchMock.mockResolvedValueOnce(session())
     .mockResolvedValueOnce(page([student], { count: 76, next: "?page=2&page_size=25" }))

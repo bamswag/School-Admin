@@ -6,6 +6,26 @@ The [master plan](../School%20Admin%20Project%20Master%20Plan.md) is the authori
 
 - The owner removed screen-reader-specific work and testing from current and future task and release requirements. Other accessibility checks remain in scope. Earlier unperformed checks remain historical evidence; this decision does not establish conformance. See the [owner decision](../School%20Admin%20Project%20Decisions.md#owner-decision--screen-reader-specific-work-7-december-2026) and [current roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap).
 
+## Feature 3.1 contact access — latest owner decision
+
+- The owner removed the Contact column from the student-record table and confirmed that all authorised school staff, including read-only staff, may view student contact details in the authorised profile, subject to existing and future field/record visibility rules. No list API expansion is implied. Feature 3.1 implementation is approved; other Task 003 work remains on hold. See the [decision](../School%20Admin%20Project%20Decisions.md#owner-decision--feature-31-profile-contact-access).
+
+## Feature 3.1 design choices (22 December 2026)
+
+- The owner approved the updated 3.1 design direction and a staff status filter; the earlier Contact exclusion and blanket logo prohibition were subsequently superseded. The owner later reversed the Contact-column inclusion as recorded above; institutional logos remain permitted subject to applicable public-use permission. Feature 3.1 was subsequently authorised. See the [decision](../School%20Admin%20Project%20Decisions.md#owner-design-decision--feature-31-22-december-2026).
+
+## Section 3 planning inventory (22 December 2026)
+
+- The owner approved the proposed 3.1–3.10 inventory and SRA planning direction for documentation only. The [central register](../School%20Admin%20Project%20Master%20Plan.md#central-feature-register--section-3-sra-administrative-mvp) records priorities and dependencies. No individual feature implementation is authorised; the 3.1 design direction was subsequently approved and Contact/logo choices clarified; Task 003 remains on hold. See the [decision](../School%20Admin%20Project%20Decisions.md#owner-planning-decision--section-3-sra-mvp-inventory-22-december-2026).
+
+## Workflow V2 (18 December 2026)
+
+- The owner replaced the former six-specialist-chat coordination model for future work with Roadmap Organisation, GitHub, Feature Implementation, Context Management, Documentation and Testing. See the [workflow](feature-development-workflow.md) and [decision record](../School%20Admin%20Project%20Decisions.md#owner-working-decision--workflow-v2-18-december-2026). Required independent assessments remain independent; feature acceptance requires owner approval. No feature implementation or Git publication is authorised by this decision.
+
+## Feature-based planning direction (15 December 2026)
+
+- The owner directed future planning around **Section → Feature → Delivery Lead → Independent Verification → Acceptance**. One lead owns the complete authorised feature across application layers; specialist database, security and release reviews remain independent where required. This changes planning organisation only, preserves Task 001/002 history and does not authorise Task 003 or any feature. See [current status](../School%20Admin%20Project%20Master%20Plan.md#current-project-status--remaining-development-roadmap).
+
 ## Emergency contact removal (002.8)
 
 - Owner approved on 30 November 2026. Removing a contact frees the active slot immediately. Authorised staff can restore the same contact within 48 hours if a slot is free. If another contact is already primary, the restored contact comes back as a regular contact.
@@ -36,7 +56,7 @@ The [master plan](../School%20Admin%20Project%20Master%20Plan.md) is the authori
 
 - **Owner-approved deletion split:** [002.9C-S and 002.9C-P](../School%20Admin%20Project%20Decisions.md#owner-decision--split-school-and-privileged-deletion) separate school-staff deletion in Task 002 from privileged platform deletion outside prototype-only 2.10. The owner also confirmed hold ownership, fail-closed deletion and restricted denied-action logging as future product policy; implementation and external approvals are not implied. See [§24.3](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for evidence and status.
 
-- Task 002.5 implements the approved 25/50 pagination requirement. Opt-in pagination preserves the legacy array. See the [verified compatibility contract](backend-api-verification.md#student-listing-pagination-0025).
+- Task 002.5 historically introduced opt-in pagination. The later 2.10-P cutover made pagination mandatory with 25/50 options and retired the legacy array. See the [verified contract](backend-api-verification.md#student-listing-pagination-0025).
 
 ## Architecture update (30 November 2026)
 

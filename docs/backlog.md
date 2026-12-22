@@ -1,8 +1,10 @@
 # Implementation backlog
 
-Use the [Task 002 roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for the active backlog, lead chats, dependencies, and completion evidence. It supersedes the original week-by-week checklist.
+Use the [master plan](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) for status and the [workflow](feature-development-workflow.md) for current chat responsibilities. Task 002 is completed history; no new feature is authorised.
 
-The roadmap’s [next handoff](../School%20Admin%20Project%20Master%20Plan.md#next-handoff-and-owner-decisions) records the current checkpoint and prerequisites. Follow the [narrow Task 002 handoffs](../School%20Admin%20Project%20Master%20Plan.md#narrow-task-002-handoffs-and-acceptance) for remaining archive-restoration evidence, exact-state student recovery and the final compatibility/concurrency checks. The dedicated table/card switcher follows 002.10 and precedes the School Workflow Gate.
+Task 002 and its final synthetic verification are complete. The owner-approved [Section 3 planning inventory](../School%20Admin%20Project%20Master%20Plan.md#central-feature-register--section-3-sra-administrative-mvp) lists proposed features 3.1–3.10 and their dependencies; individual implementation is not authorised. The [next handoff](../School%20Admin%20Project%20Master%20Plan.md#next-handoff-and-owner-decisions) belongs to Roadmap Organisation: prepare SRA-focused demonstration/evaluation planning, then obtain explicit owner authorisation before starting a feature. Task 003 remains on hold. Historical Task 002 handoffs are evidence, not active work.
+
+Future planning uses Section → Feature → Delivery Lead → Independent Verification → Acceptance: one lead owns a complete outcome across relevant layers, while specialist database, security and release checks remain independent where required. The table/card switcher and advanced search remain planned, not implemented.
 
 The [backend verification record](backend-api-verification.md) contains tested contracts. See the [end-to-end gates](../School%20Admin%20Project%20Master%20Plan.md#27-end-to-end-milestone-gates) and [future workstreams](../School%20Admin%20Project%20Master%20Plan.md#28-dependency-driven-future-workstreams) for later sequencing. Task 003 remains on hold.
 

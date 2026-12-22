@@ -4,7 +4,7 @@ Synthetic-data, non-production prototype for the four prospective education tena
 
 ## What is in the prototype
 
-Archive restoration and school-staff deletion/recovery are present in the working tree and published on GitHub `main` at the verified `332cf60` checkpoint. See [§24.3](<School Admin Project Master Plan.md#243-task-002-completion-roadmap>) for separate implementation, test, acceptance and publication status. The prototype is not approved for production or real personal data.
+Task 001 and Task 002 are complete within their verified synthetic-prototype scope. Final verification passed at `2783473`; current status and revision-specific evidence are in the master plan. See [§24.3](<School Admin Project Master Plan.md#243-task-002-completion-roadmap>) for separate implementation, test, acceptance and publication status. The prototype is not approved for production or real personal data.
 
 - Django 5.2/DRF backend with custom users, organisations, memberships, unverified persons, and minimal student records.
 - Tenant-scoped student list, search, detail, create, edit, archive and archive restoration, plus school-writer recoverable deletion/recovery and emergency-contact management. The backend enforces institution roles, validates writes, and rejects stale edits.
@@ -15,16 +15,22 @@ Archive restoration and school-staff deletion/recovery are present in the workin
 - Searchable student table and details, staff creation with permanent school IDs, versioned edit forms, and 48-hour emergency-contact recovery. The student list uses server pagination with a default of 25 and a choice of 25 or 50 per page.
 - Local PostgreSQL Compose service and CI checks.
 
+**Next direction:** Prepare an SRA-focused administrative demonstration, planned for 5 January 2027 with Hannah (owner-provided date), and refine a later evaluation MVP with stakeholder feedback. Figma designs are proposals, not implemented screens. No real SRA data or institutional adoption is authorised. Task 003 and new features remain on hold pending explicit owner approval.
+
 ## Project roadmap and chats
+
+Future planning uses **Section → Feature → Delivery Lead → Independent Verification → Acceptance**: one lead owns the whole authorised feature, with specialist reviews where required. Historical Task 001/002 numbering remains intact.
 
 The [Task 002 roadmap in the master plan](<School Admin Project Master Plan.md#243-task-002-completion-roadmap>) is the source for task assignments, dependencies and current implementation, test and GitHub status.
 
-- **Roadmap & Decisions** manages scope, sequencing and handoffs.
-- **Backend & API** owns Django, authentication, business rules and API tests.
-- **Frontend & UX** owns React, accessibility and browser tests.
-- **Database & Migrations** owns PostgreSQL schema, migrations and constraints.
-- **Security & Tenant Isolation** reviews tenant, role and field boundaries.
-- **CI & Release Verification** owns CI, Docker and release evidence.
+- **Roadmap Organisation** owns planning and feature status.
+- **GitHub** tracks authorised repository operations and CI.
+- **Feature Implementation** delivers each approved feature end to end.
+- **Context Management** prepares concise evidence-based handoffs.
+- **Documentation** maintains accurate project records.
+- **Testing** coordinates independent verification and release evidence.
+
+See the [feature development workflow](docs/feature-development-workflow.md) for approvals, Git reporting and independent-review safeguards.
 
 Before changing the repository, follow [AGENTS.md](AGENTS.md): read the [project-wide safety rules](<School Admin Project Master Plan.md#04-project-wide-safety-and-task-reading>), current roadmap entry and next handoff, and the requirements, [approved decisions](<School Admin Project Decisions.md>), contracts and gates relevant to your task. Expand reading for affected areas or uncertainty; use this README for setup when needed. The [documentation index](<School Admin Project Master Plan.md#05-document-navigation>) links to the full authoritative references, task briefs and handoffs. Use the named lead and verify prerequisites. Task 003 remains on hold.
 

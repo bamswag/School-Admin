@@ -21,6 +21,32 @@
 
 The owner directed that screen-reader-specific work and testing are no longer required going forward, including for Task 002 acceptance and later verification gates. Prior records of tests not performed remain historical evidence; no screen-reader or WCAG conformance is claimed. Other existing accessibility and usability checks, including keyboard operation, focus, semantic markup, mobile and applicable automated checks, remain in scope. This decision does not authorise removing existing functionality or changing other release gates.
 
+## Owner decision — Feature 3.1 profile contact access
+
+The owner subsequently removed the Contact column from the student-record table. All authorised school staff, including read-only staff, may view a student's contact details in that student's authorised profile, subject to existing and future school field/record visibility restrictions. No list API expansion follows from this decision. This supersedes the earlier decision to include Contact in the table. The owner separately approved Feature 3.1 implementation; that approval does not authorise other Task 003 features or live data. Existing institutional-logo permission and public-use safeguards remain unchanged.
+
+## Owner clarification — Feature 3.1 contact column and logos (22 December 2026)
+
+The owner then directed that Feature 3.1 include the Contact column and that project rules permit institutional logos. The later profile-contact decision above supersedes the table-column choice. This supersedes the earlier Contact omission and blanket logo prohibition. The owner supplied the SRA image at `frontend/images/sra-logo.png`. Do not infer institutional endorsement or permission for public use; obtain applicable permissions. Define the specific contact field and role/visibility policy before expanding the school-facing list response, and preserve tenant isolation. This direction does not by itself approve implementation of Feature 3.1 or Task 003.
+
+## Owner design decision — Feature 3.1 (22 December 2026)
+
+The owner approved the updated [student-records workspace design direction](https://www.figma.com/design/hUzLLnpFq15PzoQ01qWV75?node-id=2-77), directed that the Contact column be omitted, and confirmed staff should be able to filter by status. This is design/scope direction, not approval to implement Feature 3.1 or start Task 003. The approved Figma node still depicts a Contact column and an SRA logo. The Contact exclusion and blanket logo prohibition in this historical decision were subsequently superseded by the owner clarification above; applicable institutional permissions remain relevant. Other design details and permissions remain governed by the existing plan.
+
+## Owner planning decision — Section 3 SRA MVP inventory (22 December 2026)
+
+The owner approved the planning direction and proposed Section 3 feature IDs 3.1–3.10, priorities and dependency-aware inventory in the [master plan feature register](School%20Admin%20Project%20Master%20Plan.md#central-feature-register--section-3-sra-administrative-mvp). This approves documentation and planning only: individual features and implementation remain separately subject to owner approval; 3.1 design direction was subsequently approved and its Contact/logo choices clarified above, and Task 003 remains on hold. The 5 January 2027 demonstration is planned, not independently confirmed; it is separate from an evaluation MVP and real-data pilot. Reuse the shared four-school architecture and Task 002 foundation; no SRA-specific hardcoding, new read-only export right, automatic merges or live institutional/BHA use follows. Existing field-visibility, identity, security and governance decisions remain authoritative.
+
+## Owner working decision — Workflow V2 (18 December 2026)
+
+The owner replaces the earlier six-specialist-chat model for future work with **Roadmap Organisation**, **GitHub**, **Feature Implementation**, **Context Management**, **Documentation** and **Testing**. One implementation lead owns each explicitly approved feature end to end; Testing coordinates required independent reviews and Roadmap records acceptance only after verification and owner approval. The [workflow](docs/feature-development-workflow.md) sets out briefs, Git reporting and safeguards. Historical Task 001/002 chat assignments and decisions remain evidence, not current assignments. A feature branch and PR for substantial work are a proposed default, subject to owner-approved Git policy. Task 003 and unapproved features remain on hold.
+
+## Owner working direction — Feature-based delivery (15 December 2026)
+
+Future planning uses **Section → Feature → Delivery Lead → Independent Verification → Acceptance**. One lead owns the complete authorised outcome across frontend, backend and database, with named independent database, security and release reviews when required. Historical Task 001/002 numbering and decisions remain intact. Example feature names are illustrative only; no Feature 3.x IDs or implementation are approved. Task 003 remains on hold until the owner approves the breakdown and start.
+
+The next planning direction is SRA administrative usability and a synthetic demonstration to Hannah planned for 5 January 2027 (owner-provided date; not independently verified). A demonstration is not the full evaluation MVP; Figma designs are proposals rather than implemented screens. SRA requirements require stakeholder validation; no institutional adoption, real data or live use is authorised.
+
 ## Section 1 — Core purpose and system structure (original discovery)
 
 1. **Purpose — CONFIRMED:** Reduce fragmented/manual student records; standardise core information across target institutions; make selected authorised data retrievable by the BHA.
@@ -320,6 +346,8 @@ The previously confirmed platform authority remains direct cross-school read, ed
 The owner authorised replacing the former instruction to read the complete master plan before every repository change with the mandatory, task-specific reading process in [master plan §0.4](<School Admin Project Master Plan.md#04-project-wide-safety-and-task-reading>) and [AGENTS.md](AGENTS.md). The full master plan and this decision history remain authoritative; agents expand reading for affected areas and unresolved concerns, and stop affected work for owner resolution when requirements conflict or cannot be established. Explicit task audits, independent reviews and release gates remain required. This changes the working process only; product scope, safety rules and the Task 003 hold are unchanged. The [brief and handoff templates](<School Admin Project Master Plan.md#246-task-brief-and-handoff-templates>) and [navigation index](<School Admin Project Master Plan.md#05-document-navigation>) support this decision. Current status remains in [§24.3](<School Admin Project Master Plan.md#243-task-002-completion-roadmap>), with detailed evidence in linked verification records.
 
 ## Owner planning decisions — 26 November 2026
+
+**Historical chat assignments:** superseded for future work by [Workflow V2](docs/feature-development-workflow.md); Task 002 assignments remain part of its evidence.
 
 The owner established six existing project chats and assigned their responsibilities:
 

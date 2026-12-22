@@ -70,7 +70,8 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
   deleted?: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState({ query: "", page: 1, pageSize: 25, includeArchived: false });
+  const [filter, setFilter] = useState({ query: "", page: 1, pageSize: 25, includeArchived: false, status: "" });
+  const [view, setView] = useState<"table" | "card">("table");
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,43 +87,68 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
   if (studentId) return <Detail key={`${studentId}:${props.editing}`} {...props} studentId={studentId} />;
 
   return (
-    <>
-      <div className="students-title">
-        <h1 ref={props.heading} tabIndex={-1}>Students</h1>
+    <div className="records-workspace">
+      <div className="students-title records-heading">
+        <div className="records-heading-copy">
+          <h1 ref={props.heading} tabIndex={-1}>Students</h1>
+          <p className="records-institution">{props.institution}</p>
+          <p className="records-introduction">Find, check and manage student records from a single place.</p>
+        </div>
         {props.canCreate && <a href={newStudentPath} onClick={(event) => props.follow(event, newStudentPath)}>New student</a>}
       </div>
-      <p>{props.institution}</p>
-      {props.canCreate && <p><a href={studentsPath + "/deleted"} onClick={event => props.follow(event, studentsPath + "/deleted")}>Deleted students</a></p>}
-      {props.canCreate && <label className="contact-primary">
-        <input type="checkbox" checked={filter.includeArchived} onChange={event =>
-          setFilter({ ...filter, includeArchived: event.target.checked, page: 1 })} />
-        Include archived students
-      </label>}
-      <form className="student-search" onSubmit={submitSearch} role="search" aria-label="Students">
+      {props.canCreate && <div className="records-archive-controls">
+        <a href={studentsPath + "/deleted"} onClick={event => props.follow(event, studentsPath + "/deleted")}>Deleted students</a>
+        <label className="contact-primary">
+          <input type="checkbox" checked={filter.includeArchived} onChange={event =>
+            setFilter({ ...filter, includeArchived: event.target.checked, page: 1 })} />
+          Include archived students
+        </label>
+      </div>}
+      <div className="records-controls">
+        <form className="student-search" onSubmit={submitSearch} role="search" aria-label="Students">
         <label htmlFor="student-search">Search students</label>
         <div>
           <input id="student-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
           <button type="submit">Search</button>
         </div>
-      </form>
+        </form>
+        <div className="records-filter">
+      <label htmlFor="student-status">Student status</label>
+      <select id="student-status" value={filter.status} onChange={event =>
+        setFilter({ ...filter, status: event.target.value, page: 1 })}>
+        <option value="">All statuses</option>
+        <option value="active">Active</option>
+        <option value="completed">Completed</option>
+        <option value="withdrawn">Withdrawn</option>
+      </select>
+        </div>
+      <div className="view-switch" aria-label="Student display">
+        <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>Table view</button>
+        <button type="button" aria-pressed={view === "card"} onClick={() => setView("card")}>Card view</button>
+      </div>
+      <div className="records-filter records-page-size">
       <label htmlFor="students-per-page">Students per page</label>
       <select id="students-per-page" value={filter.pageSize} onChange={event =>
         setFilter({ ...filter, pageSize: Number(event.target.value), page: 1 })}>
         <option value={25}>25</option>
         <option value={50}>50</option>
       </select>
-      <StudentResults scope={props.scope} follow={props.follow} filter={filter}
+      </div>
+      </div>
+      <StudentResults scope={props.scope} follow={props.follow} filter={filter} view={view}
         changePage={(page) => setFilter({ ...filter, page })} />
-    </>
+    </div>
   );
 }
 
-function StudentResults({ scope, follow, filter, changePage }: Pick<ScreenProps, "scope" | "follow"> & {
-  filter: { query: string; page: number; pageSize: number; includeArchived: boolean };
+function StudentResults({ scope, follow, filter, changePage, view }: Pick<ScreenProps, "scope" | "follow"> & {
+  filter: { query: string; page: number; pageSize: number; includeArchived: boolean; status: string };
+  view: "table" | "card";
   changePage: (page: number) => void;
 }) {
   const params = new URLSearchParams({ page: String(filter.page), page_size: String(filter.pageSize) });
   if (filter.query) params.set("q", filter.query);
+  if (filter.status) params.set("status", filter.status);
   if (filter.includeArchived) params.set("include_archived", "true");
   const { result, retry } = useStudentRequest<StudentPage>(scope, studentsApi + "?" + params);
   const data = result?.data;
@@ -134,7 +160,7 @@ function StudentResults({ scope, follow, filter, changePage }: Pick<ScreenProps,
       <div role="status">
         {!result ? "Loading students…" : data && (
           data.count === 0
-            ? filter.query ? "No students match your search." : "No students to display for this institution."
+            ? filter.status ? "No students match your filters." : filter.query ? "No students match your search." : "No students to display for this institution."
             : `${data.count} ${data.count === 1 ? "student" : "students"} found.`
         )}
       </div>
@@ -146,12 +172,13 @@ function StudentResults({ scope, follow, filter, changePage }: Pick<ScreenProps,
           </button>
         </>
       )}
-      {!!data?.results.length && (
+      {!!data?.results.length && view === "table" && (
         <table aria-label="Students">
           <thead><tr>
             <th scope="col">Student name</th>
             <th scope="col">Student number</th>
             <th scope="col">Status</th>
+            <th scope="col">Action</th>
           </tr></thead>
           <tbody>{data.results.map((student) => {
             const href = `${studentsPath}/${encodeURIComponent(student.id)}`;
@@ -159,17 +186,28 @@ function StudentResults({ scope, follow, filter, changePage }: Pick<ScreenProps,
               <tr key={student.id}>
                 <th scope="row"><a href={href} onClick={(event) => follow(event, href)}>{studentName(student)}</a></th>
                 <td>{student.student_number}</td>
-                <td>{student.status ? statusLabels[student.status] : ""}</td>
+                <td><span className={`student-status status-${student.status ?? "unknown"}`}>{student.status ? statusLabels[student.status] : ""}</span></td>
+                <td><a href={href} aria-label={`View record for ${studentName(student)}`} onClick={event => follow(event, href)}>View record</a></td>
               </tr>
             );
           })}</tbody>
         </table>
       )}
+      {!!data?.results.length && view === "card" && <ul className="student-cards" aria-label="Student cards">
+        {data.results.map(student => {
+          const href = `${studentsPath}/${encodeURIComponent(student.id)}`;
+          return <li key={student.id}><h2><a href={href} onClick={event => follow(event, href)}>{studentName(student)}</a></h2>
+            <p>Student number: {student.student_number}</p>
+            <p><span className={`student-status status-${student.status ?? "unknown"}`}>{student.status ? statusLabels[student.status] : ""}</span></p>
+            <a href={href} aria-label={`View record for ${studentName(student)}`} onClick={event => follow(event, href)}>View record</a>
+          </li>;
+        })}
+      </ul>}
       <nav className="pagination" aria-label="Student pagination">
         <button className="secondary" aria-disabled={!previous} onClick={() => previous && changePage(filter.page - 1)}>
           Previous page
         </button>
-        {data && data.count > 0 && <span>Page {filter.page} of {Math.ceil(data.count / filter.pageSize)}</span>}
+        <span className="pagination-indicator">{data && data.count > 0 && <>Page {filter.page} of {Math.ceil(data.count / filter.pageSize)}</>}</span>
         <button className="secondary" aria-disabled={!next} onClick={() => next && changePage(filter.page + 1)}>
           Next page
         </button>

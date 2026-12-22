@@ -17,6 +17,24 @@ CONTACT = {"full_name": "Fictional Contact", "relationship": "Sibling", "phone":
 
 
 @pytest.mark.parametrize(
+    "role", [Membership.Role.INSTITUTION_ADMIN, Membership.Role.ADMIN_STAFF, Membership.Role.READ_ONLY]
+)
+def test_school_staff_view_student_contact_details_only_within_scope(school_data, role):
+    brs, _, _, own, foreign = school_data
+    own.email, own.phone = "synthetic@example.invalid", "+440000000001"
+    own.save()
+    client, user = make_client(brs, role)
+    response = client.get(f"{STUDENTS}{own.pk}/")
+    assert response.status_code == 200
+    assert response.json()["email"] == own.email
+    assert response.json()["phone"] == own.phone
+    assert client.get(f"{STUDENTS}{foreign.pk}/").status_code == 404
+    assert {"email", "phone"}.isdisjoint(client.get(STUDENTS).json()["results"][0])
+    user.memberships.update(active=False)
+    assert client.get(f"{STUDENTS}{own.pk}/").status_code == 403
+
+
+@pytest.mark.parametrize(
     "context", ["missing", "wrong", "revoked", "inactive_school", "bha", "role_mismatch", "platform"]
 )
 def test_student_routes_require_current_institution_membership(brs_client, school_data, context):

@@ -3,6 +3,7 @@ import { ApiError, InstitutionScope, schoolsFor, sessionRequest, type Session } 
 import { Students, studentsPath, studentRoute } from "./Students";
 import { StudentCreate, type CreatedStudent, type DraftState } from "./StudentCreate";
 import type { EditableStudent } from "./StudentEdit";
+import sraLogo from "../images/sra-logo.png";
 import "./index.css";
 
 const dashboardPath = "/app/dashboard";
@@ -257,11 +258,13 @@ export default function App() {
   }
 
   return (
-    <>
+    <div className={view.page === "workspace" && current && route && !route.id && !route.create && !route.deleted ? "records-shell" : undefined}>
       <a className="skip-link" href="#main">Skip to main content</a>
       <header className="masthead">
         <div className="masthead-inner">
           <div>
+            {view.page === "workspace" && current?.organisation.code === "SRA" && route && !route.id && !route.create && !route.deleted &&
+              <img className="records-logo" src={sraLogo} alt="Scottish Racing Academy" />}
             <p className="brand">Horseracing Student Records</p>
             <p className="notice">Synthetic data only — not production ready</p>
           </div>
@@ -351,6 +354,6 @@ export default function App() {
           </>
         )}
       </main>
-    </>
+    </div>
   );
 }
