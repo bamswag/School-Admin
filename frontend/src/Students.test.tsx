@@ -172,7 +172,7 @@ it("ignores a delayed page-size response after changing schools", async () => {
 
 it("navigates to the Students table from the authenticated dashboard", async () => {
   window.history.replaceState(null, "", "/app/dashboard");
-  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page());
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page()).mockResolvedValueOnce(page()).mockResolvedValueOnce(page());
   render(<App />);
   fireEvent.click(await screen.findByRole("link", { name: "Students" }));
   await screen.findByRole("table", { name: "Students" });

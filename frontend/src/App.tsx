@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "re
 import { ApiError, InstitutionScope, schoolsFor, sessionRequest, type Session } from "./session";
 import { Students, studentsPath, studentRoute } from "./Students";
 import { StudentCreate, type CreatedStudent, type DraftState } from "./StudentCreate";
+import { Dashboard } from "./Dashboard";
 import type { EditableStudent } from "./StudentEdit";
 import sraLogo from "../images/sra-logo.png";
 import "./index.css";
@@ -258,12 +259,12 @@ export default function App() {
   }
 
   return (
-    <div className={view.page === "workspace" && current && route && !route.create && !route.deleted && !route.history ? "records-shell" : undefined}>
+    <div className={view.page === "workspace" && current && (!route || (!route.create && !route.deleted && !route.history)) ? "records-shell" : undefined}>
       <a className="skip-link" href="#main">Skip to main content</a>
       <header className="masthead">
         <div className="masthead-inner">
           <div>
-            {view.page === "workspace" && current?.organisation.code === "SRA" && route && !route.create && !route.deleted && !route.history &&
+            {view.page === "workspace" && current?.organisation.code === "SRA" && (!route || (!route.create && !route.deleted && !route.history)) &&
               <img className="records-logo" src={sraLogo} alt="Scottish Racing Academy" />}
             <p className="brand">Horseracing Student Records</p>
             <p className="notice">Synthetic data only — not production ready</p>
@@ -344,10 +345,12 @@ export default function App() {
                   studentId={route.id} editing={route.edit} history={route.history} deleted={route.deleted} canCreate={canCreate} heading={heading} follow={follow}
                   draft={draft} onSaved={onSaved} />
               )
+            ) : current && currentScope && !view.denied ? (
+              <Dashboard key={workspaceKey} scope={currentScope} institution={current.organisation.name} heading={heading} follow={follow} />
             ) : (
               <>
                 <h1 ref={heading} tabIndex={-1}>{current?.organisation.name ?? "No institution access"}</h1>
-                {current ? <p>Institution dashboard</p> :
+                {current ? <button onClick={() => void refresh()}>Retry</button> :
                   <p>Your account has no active institution membership. Contact your institution administrator if you need access.</p>}
               </>
             )}

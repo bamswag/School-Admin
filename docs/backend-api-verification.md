@@ -30,6 +30,28 @@ GitHub Actions had no run listed; current CI outcome and owner visual acceptance
 remain unverified. Publication alone is not acceptance. This record does not
 establish live-data or public-logo approval.
 
+## Feature 3.2 student profile and record management
+
+The implementation was reported pushed at `d9fa12945e228c00356281fffb110993b4c1dcdd`;
+local `main` and the cached `origin/main` reference match that commit. The
+desktop profile and editor arrange existing information, contacts, history and
+record actions in labelled sections. The edit form offers an optional gender
+selection of blank, Male, Female or Other and retains an existing non-listed
+value. Creation retains its text input. No backend files changed between
+`c8139bd` and `d9fa129`; this feature does not introduce an API or schema change.
+The approved scope and required checks are in the [feature brief](features/3.2-student-profile-record-management.md).
+
+Testing reported 104 frontend tests, typecheck, build and diff check passing on
+the candidate, and a separate security reviewer reported 43 focused tests and
+no in-scope role, tenant, conflict-handling or silent legacy-value-loss blocker.
+Roadmap Organisation checked that the eight reviewed frontend blobs match
+`d9fa129`; this does not constitute a new full-commit test run. The implementation
+lead reported a synthetic desktop Chrome check. Independent desktop browser and
+live-API verification, PostgreSQL at this candidate, exact Figma comparison and
+owner acceptance remain unverified. GitHub reported no Actions run when the
+commit was published; a subsequent local attempt to check CI could not reach
+GitHub, so current remote CI is unverified. Publication is not acceptance.
+
 ### Current verification resolution — 15 December 2026
 
 GitHub `main` was verified at `ac1619b`; [CI run 49399596618](https://github.com/bamswag/School-Admin/actions/runs/49399596618) succeeded. Final synthetic prototype evidence at `2783473` includes PostgreSQL receipt-failure injection, Chrome revocation/expiry and Safari main lifecycle; see [final verification](#00210-final-verification--14-december-2026). Earlier statements below that checks or CI were unverified describe their historical checkpoints, not current final-gate status. Actual 60-minute elapsed browser expiry and Safari-specific revocation remain unverified as recorded there; live deployment remains gated.

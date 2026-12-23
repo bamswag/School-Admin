@@ -101,6 +101,16 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
 .records-shell .feedback { color: #ffd0a3; }
 .records-shell input:not([type="checkbox"]), .records-shell select { color: #17211b; background: #fff; }
 .records-shell .switcher select { width: 100%; }
+.dashboard-workspace { max-width: 76rem; margin-inline: auto; }
+.dashboard-workspace h1 { font-size: clamp(2rem, 3vw, 2.65rem); }
+.dashboard-institution { font-size: 1rem; color: #d9e9f7; margin: 0; }
+.dashboard-workspace > p { color: #b4cce5; }
+.dashboard-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.dashboard-card { padding: 1.4rem; border: 1px solid #2b4764; border-radius: 0.75rem; background: linear-gradient(128deg, #173452, #11233c); }
+.dashboard-card h2 { margin: 0; color: #b4cce5; font-size: 1rem; }
+.dashboard-card p { margin: 0.5rem 0 0; font-size: 2.6rem; font-weight: 700; color: #70e8db; }
+.dashboard-card:first-child p { color: #59c8ff; }
+.dashboard-note { font-size: 0.85rem; }
 .records-workspace { max-width: 76rem; margin-inline: auto; min-width: 0; }
 .records-workspace h1 { font-size: clamp(2rem, 3vw, 2.65rem); margin: 0; }
 .records-heading { align-items: start; gap: 1rem 1.5rem; }

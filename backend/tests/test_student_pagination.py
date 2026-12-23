@@ -123,3 +123,26 @@ def test_paginated_totals_cannot_be_read_with_wrong_or_revoked_membership(school
     denied = client.get(STUDENTS, query, HTTP_X_ORGANISATION_CODE=sra.code)
     assert denied.status_code == 403
     assert set(denied.json()) == {"detail"}
+
+
+@pytest.mark.parametrize("role", ["institution_admin", "admin_staff", "read_only"])
+def test_dashboard_candidate_counts_exclude_foreign_archived_and_deleted_records(brs_client, school_data, role):
+    brs, sra, user, own, foreign = school_data
+    Membership.objects.filter(user=user, organisation=brs).update(role=role)
+    for number, status, archived_at, deleted_at in [
+        ("COMPLETED", "completed", None, None),
+        ("WITHDRAWN", "withdrawn", None, None),
+        ("ARCHIVED", "active", timezone.now(), None),
+        ("DELETED", "active", None, timezone.now()),
+    ]:
+        StudentRecord.objects.create(
+            organisation=brs, person_id=own.person_id, student_number=f"DEMO-{number}",
+            legal_first_name="Synthetic", legal_last_name=number, date_of_birth=own.date_of_birth,
+            status=status, archived_at=archived_at, deleted_at=deleted_at, deleted_by=user if deleted_at else None,
+        )
+    assert foreign.organisation_id == sra.id
+    assert brs_client.get(STUDENTS, {"page": 1, "page_size": 25}).json()["count"] == 3
+    assert brs_client.get(STUDENTS, {"page": 1, "page_size": 25, "status": "active"}).json()["count"] == 1
+    foreign_client = APIClient()
+    foreign_client.force_authenticate(user)
+    assert foreign_client.get(STUDENTS, HTTP_X_ORGANISATION_CODE=sra.code).status_code == 403

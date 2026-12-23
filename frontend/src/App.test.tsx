@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 
+vi.mock("./Dashboard", () => ({ Dashboard: ({ institution }: { institution: string }) => <h1>{institution}</h1> }));
+
 const anonymous = { authenticated: false, user: null, memberships: [] };
 const school = (code: string, name: string) => ({
   role: "admin_staff", organisation: { id: code, code, name, type: "institution" },
