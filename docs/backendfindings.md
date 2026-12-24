@@ -33,7 +33,7 @@ Statuses are relative to the complete finding, not proof of deployment readiness
 | 18 | Duplicate detection and review | Missing feature | Outstanding | High | Identity / school review | Flag possible duplicates for staff review without automatic merging | SRA MVP | Registration/create; same-school association decision | [identity model](../backend/apps/identity/models.py) |
 | 19 | Public registration and approval | Missing feature | Outstanding | High | Public intake / registration | Build secure pending submissions and staff approval | SRA MVP | School-specific forms, token/email, duplicate review | [routes](../backend/apps/students/urls.py) |
 | 20 | Institution staff administration | Missing feature | Outstanding | High | Membership / invitations | Deliver staff invitations, roles and offboarding | SRA MVP | Authentication and institution policy | [memberships](../backend/apps/accounts/models.py) |
-| 21 | Dashboard reporting APIs | Missing feature | Outstanding | Medium | School aggregates | Deliver only approved school-scoped administrative counts | SRA MVP | Defined metrics, visibility and permissions | [future work](../School%20Admin%20Project%20Master%20Plan.md#28-dependency-driven-future-workstreams) |
+| 21 | Dashboard reporting APIs | Limitation | Partially resolved | Medium | School aggregates | Verify approved counts and address separately scoped reporting needs | SRA MVP | Independent verification, visibility and permissions | [dashboard evidence](backend-api-verification.md#feature-33-administrative-dashboard) |
 | 22 | Courses and enrolment dependencies | Deferred requirement | Deferred | Medium | AN-01 / AN-02 | Design future course/intake and enrolment data for reporting | Later | Owner authorisation, AN-01 then AN-02, unresolved cohort decision | [AN-01](future-an-01-course-intakes.md), [AN-02](future-an-02-enrolment-progress.md) |
 | 23 | Graduate employment and analytics dependencies | Deferred requirement | Deferred | Medium | AN-03/04 proposed / AN-05 | Establish reviewed employment information and reporting rules | Later | AN-02, counting, employment accuracy and privacy | [analytics proposal](proposed-student-retention-analytics.md) |
 | 24 | Three unresolved data-model decisions | Deferred requirement | Deferred | Medium | Identity / exports / intakes | Resolve existing owner questions before dependent implementation | Later | Owner decisions and relevant stakeholders | [pending decisions](../School%20Admin%20Project%20Decisions.md#pending-owner-decisions--three-planning-ambiguities) |
@@ -199,10 +199,10 @@ Each entry records the current state, impact and action; its milestone is a reco
 
 ### Finding 21 — Dashboard reporting APIs
 
-- **Current state / evidence:** Protected dashboard shell exists; approved reporting endpoints and metric scope require definition. [future work](../School%20Admin%20Project%20Master%20Plan.md#28-dependency-driven-future-workstreams).
-- **Missing and consequence:** Unscoped aggregates can leak hidden records or mislead staff.
-- **Recommended action:** Agree useful metrics with the school and apply visibility before aggregation.
-- **Dependencies / milestone:** Defined metrics, visibility and permissions; SRA MVP.
+- **Current state / evidence:** The owner approved selected-school total and active counts; Feature 3.3 was reported published at `ca78af6` using two existing scoped list requests. Independent candidate checks and a security review were reported; browser/API, PostgreSQL and acceptance gaps remain. [Dashboard evidence](backend-api-verification.md#feature-33-administrative-dashboard).
+- **Missing and consequence:** The two count requests are separate snapshots and may disagree during concurrent updates; an unscoped or future visibility-insensitive aggregate could leak hidden records or mislead staff. Broader reporting needs have not been approved by a school.
+- **Recommended action:** Complete the feature's outstanding checks; assess any future metrics and visibility requirements separately before implementation.
+- **Dependencies / milestone:** Independent verification, school feedback and relevant visibility permissions; SRA MVP.
 - **Verification and acceptance:** Test counts against tenant, role, archived/deleted and hidden-record policy. Acceptance requires the scoped behaviour and applicable independent reviews to pass; unavailable evidence remains unverified.
 - **Approval / owner:** Owner and SRA validate metrics; privacy/security review.
 

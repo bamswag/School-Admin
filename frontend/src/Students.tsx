@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type MouseEvent, type RefObject } from "react";
+import { useEffect, useState, type FormEvent, type MouseEvent, type RefObject } from "react";
 import { ApiError, type InstitutionScope } from "./session";
 import { StudentEdit, type EditableStudent } from "./StudentEdit";
 import type { DraftState } from "./StudentCreate";
@@ -73,6 +73,13 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
   const [filter, setFilter] = useState({ query: "", page: 1, pageSize: 25, includeArchived: false, status: "" });
   const [view, setView] = useState<"table" | "card">("table");
 
+  useEffect(() => {
+    const query = search.trim();
+    if (query === filter.query) return;
+    const timer = window.setTimeout(() => setFilter(current => ({ ...current, query, page: 1 })), 300);
+    return () => window.clearTimeout(timer);
+  }, [search, filter.query]);
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFilter({ ...filter, query: search.trim(), page: 1 });
@@ -135,24 +142,27 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
       </select>
       </div>
       </div>
-      <StudentResults scope={props.scope} follow={props.follow} filter={filter} view={view}
+      <StudentResults scope={props.scope} follow={props.follow} filter={filter} view={view} pending={search.trim() !== filter.query}
         changePage={(page) => setFilter({ ...filter, page })} />
     </div>
   );
 }
 
-function StudentResults({ scope, follow, filter, changePage, view }: Pick<ScreenProps, "scope" | "follow"> & {
+function StudentResults({ scope, follow, filter, changePage, view, pending }: Pick<ScreenProps, "scope" | "follow"> & {
   filter: { query: string; page: number; pageSize: number; includeArchived: boolean; status: string };
   view: "table" | "card";
+  pending: boolean;
   changePage: (page: number) => void;
 }) {
   const params = new URLSearchParams({ page: String(filter.page), page_size: String(filter.pageSize) });
   if (filter.query) params.set("q", filter.query);
   if (filter.status) params.set("status", filter.status);
   if (filter.includeArchived) params.set("include_archived", "true");
-  const { result, retry } = useStudentRequest<StudentPage>(scope, studentsApi + "?" + params);
+  const { result, retry } = useStudentRequest<StudentPage>(scope, pending ? null : studentsApi + "?" + params);
   const data = result?.data;
   const pageMissing = filter.page > 1 && result?.error instanceof ApiError && result.error.status === 404;
+  const searchTooLong = result?.error instanceof ApiError && result.error.status === 400 &&
+    (result.error.body as { q?: unknown } | undefined)?.q === "Search is too long.";
   const previous = !!data?.previous;
   const next = !!data?.next;
   return (
@@ -166,10 +176,11 @@ function StudentResults({ scope, follow, filter, changePage, view }: Pick<Screen
       </div>
       {result && !data && (
         <>
-          <p role="alert">{pageMissing ? "This page is no longer available." : "Could not load students. Try again."}</p>
-          <button onClick={() => pageMissing ? changePage(1) : retry()}>
+          <p role="alert">{searchTooLong ? "Search is too long. Use at most 512 characters and 32 words." :
+            pageMissing ? "This page is no longer available." : "Could not load students. Try again."}</p>
+          {!searchTooLong && <button onClick={() => pageMissing ? changePage(1) : retry()}>
             {pageMissing ? "Go to first page" : "Retry"}
-          </button>
+          </button>}
         </>
       )}
       {!!data?.results.length && view === "table" && (

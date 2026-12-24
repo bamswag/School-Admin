@@ -21,6 +21,14 @@
 
 The owner directed that screen-reader-specific work and testing are no longer required going forward, including for Task 002 acceptance and later verification gates. Prior records of tests not performed remain historical evidence; no screen-reader or WCAG conformance is claimed. Other existing accessibility and usability checks, including keyboard operation, focus, semantic markup, mobile and applicable automated checks, remain in scope. This decision does not authorise removing existing functionality or changing other release gates.
 
+## Owner decision — Feature 3.4 advanced student search
+
+Feature Implementation subsequently relayed the owner's request that results update as staff type. Preserve explicit Search/Enter and existing school-scope safeguards; implementation and verification remain pending.
+
+Feature Implementation subsequently relayed the owner's approval to reject searches over 512 characters or 32 words with a clear error. This is a request-validation contract change; implementation and independent verification are pending.
+
+The owner approved Feature 3.4 implementation on the existing student-records page, desktop only. Search should match all entered partial name words in any order across first, middle and last names, ignoring case and extra spaces; existing student-number, email and phone searching remains. Preserve status filtering, table/card views, pagination, tenant and role boundaries, and archived/deleted visibility. The Figma Contact column remains excluded; contact information stays on authorised profiles. This approval does not authorise commit, push, deployment or feature acceptance. See the [brief](docs/features/3.4-advanced-student-search.md).
+
 ## Owner decision — Feature 3.3 administrative dashboard
 
 The owner approved Feature 3.3 implementation for desktop: display the selected school, navigation, the total visible student records and the active subset. Both counts exclude archived and deleted records and are restricted to the selected school; all authorised school staff, including read-only staff, may view them. Do not include recent students, courses, enrolments or analytics. Figma was inaccessible during planning but was subsequently inspected. On 23 December 2026 the owner approved the adapted layout: existing navy sidebar and institution selector, Overview heading, two equal Total and Active cards and a student-records link; omit Completed/Withdrawn cards, recent table and extra quick actions. Existing scoped APIs are preferred; an additional endpoint needs separate approval. This does not authorise a commit, push or deployment or constitute feature acceptance. See the [brief](docs/features/3.3-administrative-dashboard.md).

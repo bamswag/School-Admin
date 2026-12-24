@@ -6,9 +6,18 @@ The [master plan](../School%20Admin%20Project%20Master%20Plan.md) is the authori
 
 - The owner removed screen-reader-specific work and testing from current and future task and release requirements. Other accessibility checks remain in scope. Earlier unperformed checks remain historical evidence; this decision does not establish conformance. See the [owner decision](../School%20Admin%20Project%20Decisions.md#owner-decision--screen-reader-specific-work-7-december-2026) and [current roadmap](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap).
 
+## Feature 3.4 advanced search — owner decision
+
+- The owner subsequently approved Feature 3.4. This approval does not waive outstanding verification or authorise commit, push or deployment.
+- Feature Implementation relayed the owner's request for search results to update as staff type. The proposed 300 ms delay, immediate stale-row clearance and page reset are implementation details; retain Search/Enter and the existing school-scope protections. Revised implementation and independent verification are pending.
+- Feature Implementation relayed the owner's approval to reject searches over 512 characters or 32 words with a clear error. This changes the existing request-validation contract; implementation and independent verification are pending.
+- The owner approved implementation on the existing student-records page, desktop only, with case-insensitive partial name words in any order across first, middle and last names. All entered name words must match. Preserve student-number, email and phone search, status filtering, table/card and pagination; keep the Contact column out. Approval does not authorise commit, push or deployment. See the [brief](features/3.4-advanced-student-search.md) and [decision](../School%20Admin%20Project%20Decisions.md#owner-decision--feature-34-advanced-student-search).
+
 ## Feature 3.3 dashboard — owner decision
 
-- The owner approved desktop implementation showing selected-school total and active student counts and navigation. Both counts exclude archived and deleted records; all authorised school staff including read-only may view them. No recent-students list or courses/analytics. After Figma was inspected, the owner approved the adapted desktop layout on 23 December 2026: navy sidebar and institution selector, Overview heading, two equal Total and Active cards and a student-records link; omit Completed/Withdrawn cards, recent table and extra quick actions. New endpoints need separate approval. No commit, push or deployment is authorised. See the [decision](../School%20Admin%20Project%20Decisions.md#owner-decision--feature-33-administrative-dashboard) and [brief](features/3.3-administrative-dashboard.md).
+- The owner subsequently approved Feature 3.3. This approval is separate from outstanding independent verification; it does not waive required checks or authorise deployment.
+
+- The owner approved desktop implementation showing selected-school total and active student counts and navigation. Both counts exclude archived and deleted records; all authorised school staff including read-only may view them. No recent-students list or courses/analytics. After Figma was inspected, the owner approved the adapted desktop layout on 23 December 2026: navy sidebar and institution selector, Overview heading, two equal Total and Active cards and a student-records link; omit Completed/Withdrawn cards, recent table and extra quick actions. New endpoints need separate approval. This decision did not itself authorise commit, push or deployment; a later Git handoff reports publication at `ca78af6`, with acceptance separate. See the [decision](../School%20Admin%20Project%20Decisions.md#owner-decision--feature-33-administrative-dashboard) and [brief](features/3.3-administrative-dashboard.md).
 
 ## Feature 3.2 desktop profile — owner decision
 

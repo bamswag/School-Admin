@@ -104,16 +104,26 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
         )
         if self.action == "list" and self.request.query_params.get("include_archived") != "true":
             queryset = queryset.filter(archived_at__isnull=True)
-        query = self.request.query_params.get("q", "").strip()
+        raw_query = self.request.query_params.get("q", "")
+        if len(raw_query) > 512 or len(raw_query.split()) > 32:
+            raise exceptions.ValidationError({"q": "Search is too long."})
+        query = raw_query.strip()
         if query:
-            queryset = queryset.filter(
+            name_words = Q()
+            for word in query.split():
+                name_words &= (
+                    Q(legal_first_name__icontains=word)
+                    | Q(legal_middle_names__icontains=word)
+                    | Q(legal_last_name__icontains=word)
+                )
+            queryset = queryset.filter(name_words | (
                 Q(student_number__icontains=query)
                 | Q(legal_first_name__icontains=query)
                 | Q(legal_middle_names__icontains=query)
                 | Q(legal_last_name__icontains=query)
                 | Q(email__icontains=query)
                 | Q(phone__icontains=query)
-            )
+            ))
         student_status = self.request.query_params.get("status")
         if student_status:
             if student_status not in StudentRecord.Status.values:

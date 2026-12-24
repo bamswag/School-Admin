@@ -52,6 +52,31 @@ owner acceptance remain unverified. GitHub reported no Actions run when the
 commit was published; a subsequent local attempt to check CI could not reach
 GitHub, so current remote CI is unverified. Publication is not acceptance.
 
+## Feature 3.3 administrative dashboard
+
+GitHub reported the implementation pushed to `main` at `ca78af68e3f88c4e73105b667db1953cad45f7d7`;
+local `HEAD` and the cached `origin/main` match. The selected-school dashboard
+uses the existing authenticated, tenant-scoped student-list API twice:
+`GET /api/v1/students/?page=1&page_size=25` for total and the same request with
+`status=active` for active. Both counts exclude archived and deleted records.
+Each response also contains up to 25 authorised compact rows; this is not a
+count-only endpoint. The requests are separate snapshots: concurrent changes
+can make the counts inconsistent. The interface notes their separate timing and
+rejects negative, invalid or active-greater-than-total values, but cannot detect
+every timing inconsistency. A failed request shows a retry state; stale results
+from an aborted school scope are not displayed. No new endpoint, schema or
+permission is introduced. See the [approved brief](features/3.3-administrative-dashboard.md).
+
+The publication handoff reports 110 frontend tests, typecheck/build, 23 focused
+backend pagination tests and a diff check passing. Testing separately reported
+110 frontend and 52 SQLite checks, typecheck/build, Ruff, Django, migration drift
+and diff checks on the candidate, plus a separate security review with no
+in-scope blocker. The seven candidate blobs listed in the central register match
+`ca78af6`; that comparison does not rerun the tests. Independent live-browser
+and API checks, PostgreSQL and owner acceptance remain unverified. No GitHub
+Actions run was listed at the publication check; current remote CI is unverified.
+Publication does not constitute acceptance or deployment.
+
 ### Current verification resolution — 15 December 2026
 
 GitHub `main` was verified at `ac1619b`; [CI run 49399596618](https://github.com/bamswag/School-Admin/actions/runs/49399596618) succeeded. Final synthetic prototype evidence at `2783473` includes PostgreSQL receipt-failure injection, Chrome revocation/expiry and Safari main lifecycle; see [final verification](#00210-final-verification--14-december-2026). Earlier statements below that checks or CI were unverified describe their historical checkpoints, not current final-gate status. Actual 60-minute elapsed browser expiry and Safari-specific revocation remain unverified as recorded there; live deployment remains gated.

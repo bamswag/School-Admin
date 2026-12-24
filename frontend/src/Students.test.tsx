@@ -66,6 +66,67 @@ it("shares scoped status, search and pagination between table and card views", a
   expect(screen.getByRole("link", { name: "Robin Example" })).toBeTruthy();
 });
 
+it("submits partial name words to the selected school and shares results across views", async () => {
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page())
+    .mockResolvedValueOnce(page([{ ...student, legal_first_name: "Morgan", legal_last_name: "Sample" }]));
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  fireEvent.change(screen.getByLabelText("Search students"), { target: { value: "  Sam   Mor  " } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await screen.findByRole("link", { name: "Morgan Sample" });
+  expect(wasRequested(list + "?page=1&page_size=25&q=Sam+++Mor", "NORTH")).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Card view" }));
+  expect(screen.getByRole("link", { name: "Morgan Sample" })).toBeTruthy();
+});
+
+it("searches as staff type and does not restore a slower previous response", async () => {
+  let finish!: (response: Response) => void;
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page())
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce(page([southStudent]));
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  const input = screen.getByLabelText("Search students");
+  fireEvent.change(input, { target: { value: "Rob" } });
+  expect(screen.queryByRole("link", { name: "Avery Example" })).toBeNull();
+  await screen.findByText("Loading students…");
+  await vi.waitFor(() => expect(wasRequested(list + "?page=1&page_size=25&q=Rob", "NORTH")).toBe(true));
+  fireEvent.change(input, { target: { value: "Robin" } });
+  await screen.findByRole("link", { name: "Robin Example" });
+  await act(async () => finish(page([student])));
+  expect(screen.queryByRole("link", { name: "Avery Example" })).toBeNull();
+  expect(wasRequested(list + "?page=1&page_size=25&q=Robin", "NORTH")).toBe(true);
+});
+
+it("clears the search and returns to page one without a submit", async () => {
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page([student], { count: 26, next: "?page=2" }))
+    .mockResolvedValueOnce(page([student], { count: 26, previous: "?page=1" }))
+    .mockResolvedValueOnce(page([southStudent]))
+    .mockResolvedValueOnce(page([student]));
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await vi.waitFor(() => expect(wasRequested(list + "?page=2&page_size=25", "NORTH")).toBe(true));
+  const input = screen.getByLabelText("Search students");
+  fireEvent.change(input, { target: { value: "Robin" } });
+  await screen.findByRole("link", { name: "Robin Example" });
+  expect(wasRequested(list + "?page=1&page_size=25&q=Robin", "NORTH")).toBe(true);
+  fireEvent.change(input, { target: { value: "" } });
+  await screen.findByRole("link", { name: "Avery Example" });
+});
+
+it("explains a search length error and retains the search for correction", async () => {
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(page())
+    .mockResolvedValueOnce(Response.json({ q: "Search is too long." }, { status: 400 }));
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  const input = screen.getByLabelText("Search students") as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "long query" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Search is too long.");
+  expect(input.value).toBe("long query");
+});
+
 it.each(["institution_admin", "admin_staff", "read_only"])("shows authorised student contact details in the profile for %s", async role => {
   window.history.replaceState(null, "", route + "/" + student.id);
   fetchMock.mockResolvedValueOnce(session([{ ...north, role }]))

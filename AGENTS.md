@@ -1,6 +1,6 @@
 # Codex project guidance
 
-Task 001 and Task 002 are complete for the synthetic prototype; Roadmap Organisation owns current planning. Features 3.1, 3.2 and 3.3 are separately owner-authorised; consult the master plan for their current status. Other Task 003 features remain on hold until separately approved.
+Task 001 and Task 002 are complete for the synthetic prototype; Roadmap Organisation owns current planning. Features 3.1–3.4 are separately owner-authorised; consult the master plan for their current status. Other Task 003 features remain on hold until separately approved.
 
 Before changing this repository, read the master plan's [project-wide safety and reading rules](<School Admin Project Master Plan.md#04-project-wide-safety-and-task-reading>), the current [roadmap entry, dependencies and next handoff](<School Admin Project Master Plan.md#243-task-002-completion-roadmap>), and the task-relevant requirements, [approved decisions](<School Admin Project Decisions.md>), contracts and verification gates. Use the [README](README.md) when setup is needed. The complete master plan and decision register remain authoritative; the [navigation index](<School Admin Project Master Plan.md#05-document-navigation>) helps find relevant sections.
 

@@ -88,7 +88,15 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
 .records-shell .brand { color: #f4faff; }
 .records-shell .notice { color: #b4cce5; }
 .records-shell .masthead button { margin-top: 1rem; }
-.records-logo { display: block; width: 86px; height: 40px; object-fit: contain; margin-bottom: 0.75rem; }
+.records-logo {
+  display: block;
+  width: min(100%, 10.5rem);
+  height: auto;
+  margin: -0.25rem 0 0.75rem;
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
+    linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
+  mask-composite: intersect;
+}
 .records-shell .workspace-bar { grid-column: 1; grid-row: 2; margin: 0; padding: 1.25rem; align-content: start; background: linear-gradient(#0c2742, #0a1b32); border-right: 1px solid #315d83; }
 .records-shell .workspace-bar nav { display: grid; width: 100%; gap: 0.25rem; }
 .records-shell .workspace-bar nav a { padding: 0.5rem 0.75rem; border-radius: 0.4rem; }
@@ -113,13 +121,13 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
 .dashboard-note { font-size: 0.85rem; }
 .records-workspace { max-width: 76rem; margin-inline: auto; min-width: 0; }
 .records-workspace h1 { font-size: clamp(2rem, 3vw, 2.65rem); margin: 0; }
-.records-heading { align-items: start; gap: 1rem 1.5rem; }
+.records-heading { align-items: start; gap: 0.75rem 1.5rem; }
 .records-heading-copy { min-width: 0; }
 .records-institution { color: #d9e9f7; font-weight: 600; margin: 0.4rem 0 0; }
 .records-introduction { color: #b4cce5; margin: 0.25rem 0 0; }
-.records-archive-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 1.25rem; font-size: 0.9rem; }
+.records-archive-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 1rem; font-size: 0.9rem; }
 .records-workspace .students-title a { padding: 0.5rem 1rem; border-radius: 0.45rem; background: #72daff; color: #061a2d; font-weight: 650; text-decoration: none; }
-.records-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 0.85rem 1rem; margin-top: 1.25rem; padding: 1.1rem; border: 1px solid #315d83; border-radius: 0.75rem; background: #101f35; }
+.records-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 0.85rem 1rem; margin-top: 1rem; padding: 1.15rem; border: 1px solid #315d83; border-radius: 0.75rem; background: #101f35; }
 .records-workspace .student-search { flex: 1 1 23rem; min-width: 0; max-width: none; margin: 0; gap: 0.35rem; }
 .records-workspace .student-search > div { align-items: stretch; }
 .records-workspace .student-search input { margin: 0; max-width: none; }
@@ -130,11 +138,11 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
 .records-workspace .view-switch { display: inline-flex; gap: 0.4rem; }
 .records-workspace button { background: #153d55; border-color: #4b6e90; color: #f2f8ff; }
 .records-workspace button[aria-pressed="true"] { background: #72daff; color: #061a2d; }
-.records-workspace .student-results { margin-top: 1rem; padding: 1.1rem; border: 1px solid #2b4764; border-radius: 0.75rem; background: #101f35; min-width: 0; }
+.records-workspace .student-results { margin-top: 1rem; padding: 1.15rem; border: 1px solid #2b4764; border-radius: 0.75rem; background: #101f35; min-width: 0; }
 .records-workspace .student-results > [role="status"] { color: #c6d9e9; font-size: 0.9rem; }
 .records-workspace .student-results table { background: #101f35; }
 .records-workspace .student-results thead th { background: #153d55; color: #9ae4ff; }
-.records-workspace .student-results th, .records-workspace .student-results td { border-color: #29445f; }
+.records-workspace .student-results th, .records-workspace .student-results td { border-color: #29445f; padding-block: 0.8rem; }
 .records-workspace .student-results tbody tr:nth-child(even) { background: #12263f; }
 .student-status { display: inline-block; padding: 0.15rem 0.7rem; border-radius: 1rem; background: #263a54; color: #e1eaff; }
 .status-active { background: #164445; color: #b5fff4; }
@@ -169,7 +177,7 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
 .student-results th a { display: inline-block; min-height: 24px; }
 .pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 0.65rem; margin-top: 1rem; }
 .pagination [aria-disabled="true"] { color: #4d5f56; background: #e6ede8; cursor: default; }
-.records-workspace .pagination { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
+.records-workspace .pagination { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; margin-top: 1.15rem; }
 .records-workspace .pagination button:first-child { justify-self: start; }
 .records-workspace .pagination button:last-child { justify-self: end; }
 .records-workspace .pagination-indicator { text-align: center; overflow-wrap: anywhere; font-size: 0.875rem; color: #d9e9f7; }

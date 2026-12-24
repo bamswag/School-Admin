@@ -11,12 +11,12 @@ Task 001 and Task 002 are complete within their verified synthetic-prototype sco
 - Protected student and contact change history for own-school writers, with encrypted before/after values for supported changes and separately recorded history reads. Older events may not contain values.
 - Demo session login and logout, CSRF protection, active membership checks, and a 60-minute idle timeout.
 - Idempotent synthetic seed command for BRS, SRA, NHC, The National Stud, BHA, demo role accounts, and one fictional student per school.
-- React demo sign-in, protected dashboard, institution switching, and sign-out.
+- React demo sign-in, protected selected-school dashboard with total and active student counts, institution switching, and sign-out. The counts use separate requests and can reflect different moments; see the [dashboard contract](docs/backend-api-verification.md#feature-33-administrative-dashboard).
 - Searchable student table and card views with status filtering, record links and details, staff creation with permanent school IDs, versioned edit forms, and 48-hour emergency-contact recovery. The student list uses server pagination with a default of 25 and a choice of 25 or 50 per page. See the [workspace contract](docs/backend-api-verification.md#feature-31-student-records-workspace--22-december-2026) for scope and verification boundaries.
 - The desktop student profile and edit layout groups existing information and record actions; editing offers an optional gender selection and preserves non-listed saved values. See the [profile record](docs/backend-api-verification.md#feature-32-student-profile-and-record-management) for the reviewed scope and outstanding verification.
 - Local PostgreSQL Compose service and CI checks.
 
-**Next direction:** Prepare an SRA-focused administrative demonstration, planned for 5 January 2027 with Hannah (owner-provided date), and refine a later evaluation MVP with stakeholder feedback. Features 3.1, 3.2 and 3.3 are separately owner-authorised; consult the [central register](<School Admin Project Master Plan.md#central-feature-register--section-3-sra-administrative-mvp>) for current implementation, verification and acceptance. Other Task 003 features require separate approval. No real SRA data or institutional adoption is authorised.
+**Next direction:** Prepare an SRA-focused administrative demonstration, planned for 5 January 2027 with Hannah (owner-provided date), and refine a later evaluation MVP with stakeholder feedback. Features 3.1–3.4 are separately owner-authorised; consult the [central register](<School Admin Project Master Plan.md#central-feature-register--section-3-sra-administrative-mvp>) for current implementation, verification and acceptance. Other Task 003 features require separate approval. No real SRA data or institutional adoption is authorised.
 
 ## Project roadmap and chats
 
