@@ -13,7 +13,7 @@ from apps.organisations.models import Organisation
 
 from .audit import AuditUnavailable, protected_values
 from .errors import HistoryUnavailable, public_student_error
-from .models import AuditHistoryRead, EmergencyContact, StudentRecord
+from .models import AuditHistoryRead, CustomStudentField, EmergencyContact, StudentFieldConfiguration, StudentRecord
 from .pagination import AuditHistoryPagination, StudentListPagination
 from .serializers import (
     AuditEventSerializer,
@@ -93,6 +93,23 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
     def require_writer(self):
         if self.get_membership().role not in WRITE_ROLES:
             raise exceptions.PermissionDenied("This role cannot change student records.")
+
+    @action(detail=False, methods=["get"], url_path="field-configuration")
+    def field_configuration(self, request):
+        membership = self.get_membership()
+        config = StudentFieldConfiguration.objects.filter(organisation=membership.organisation).first()
+        fields = CustomStudentField.objects.filter(organisation=membership.organisation)
+        if membership.role not in WRITE_ROLES:
+            fields = fields.filter(active=True)
+        response = Response({
+            "version": config.version if config else 1,
+            "required_standard_fields": config.required_standard_fields if config else [],
+            "fields": [{"id": str(field.id), "name": field.name, "type": field.field_type,
+                        "required": field.required, "active": field.active, "options": field.options,
+                        "version": field.version} for field in fields],
+        })
+        add_never_cache_headers(response)
+        return response
 
     def get_queryset(self):
         queryset = StudentRecord.objects.filter(

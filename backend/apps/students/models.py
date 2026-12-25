@@ -2,7 +2,7 @@ import uuid
 from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 
 from apps.identity.models import Person
 from apps.organisations.models import Organisation
@@ -85,6 +85,91 @@ class StudentRecord(models.Model):
 MAX_EMERGENCY_CONTACTS = 2
 CONTACT_CAP_MESSAGE = "This student already has two emergency contacts."
 CONTACT_RECOVERY_WINDOW = timedelta(hours=48)
+
+
+class StudentFieldConfiguration(models.Model):
+    organisation = models.OneToOneField(
+        Organisation, on_delete=models.PROTECT, related_name="student_field_configuration"
+    )
+    version = models.PositiveIntegerField(default=1)
+    required_standard_fields = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(version__gte=1), name="student_field_config_version_positive")
+        ]
+
+    def clean(self):
+        if self.organisation.organisation_type != Organisation.Type.INSTITUTION:
+            raise ValidationError({"organisation": "Only institutions can own student field settings."})
+
+
+class CustomStudentField(models.Model):
+    class Type(models.TextChoices):
+        SHORT_TEXT = "short_text", "Short text"
+        LONG_TEXT = "long_text", "Long text"
+        NUMBER = "number", "Number"
+        DATE = "date", "Date"
+        DROPDOWN = "dropdown", "Dropdown"
+        YES_NO = "yes_no", "Yes/No"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organisation = models.ForeignKey(Organisation, on_delete=models.PROTECT, related_name="custom_student_fields")
+    name = models.CharField(max_length=100)
+    name_key = models.CharField(max_length=300, editable=False)
+    field_type = models.CharField(max_length=20, choices=Type.choices)
+    required = models.BooleanField(default=False)
+    active = models.BooleanField(default=True)
+    options = models.JSONField(default=list, blank=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["organisation", "name_key"], name="unique_custom_field_name_per_school"),
+            models.CheckConstraint(condition=models.Q(version__gte=1), name="custom_field_version_positive"),
+        ]
+        ordering = ["name_key", "id"]
+
+    def clean(self):
+        if self.organisation.organisation_type != Organisation.Type.INSTITUTION:
+            raise ValidationError({"organisation": "Only institutions can own student fields."})
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            current = type(self).objects.select_for_update().filter(pk=self.pk).first()
+            if current and current.organisation_id != self.organisation_id:
+                raise ValidationError({"organisation": "A field cannot be moved between institutions."})
+            if current and current.field_type != self.field_type and current.answers.exists():
+                raise ValidationError({"field_type": "A populated field cannot change type."})
+            update_fields = kwargs.get("update_fields")
+            if current and update_fields is not None and "name" not in update_fields:
+                self.name, self.name_key = current.name, current.name_key
+            else:
+                self.name = " ".join(self.name.split())
+                self.name_key = self.name.casefold()
+                if update_fields is not None:
+                    kwargs["update_fields"] = set(update_fields) | {"name_key"}
+            self.full_clean()
+            return super().save(*args, **kwargs)
+
+
+class CustomStudentAnswer(models.Model):
+    student = models.ForeignKey(StudentRecord, on_delete=models.PROTECT, related_name="custom_answers")
+    field = models.ForeignKey(CustomStudentField, on_delete=models.PROTECT, related_name="answers")
+    value = models.JSONField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["student", "field"], name="unique_custom_answer_per_student")]
+
+    def clean(self):
+        if self.student.organisation_id != self.field.organisation_id:
+            raise ValidationError({"field": "Field must belong to the student's institution."})
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            self.field = CustomStudentField.objects.select_for_update().get(pk=self.field_id)
+            self.full_clean()
+            return super().save(*args, **kwargs)
 
 
 class EmergencyContactQuerySet(models.QuerySet):

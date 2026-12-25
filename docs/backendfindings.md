@@ -38,7 +38,7 @@ Statuses are relative to the complete finding, not proof of deployment readiness
 | 23 | Graduate employment and analytics dependencies | Deferred requirement | Deferred | Medium | AN-03/04 proposed / AN-05 | Establish reviewed employment information and reporting rules | Later | AN-02, counting, employment accuracy and privacy | [analytics proposal](proposed-student-retention-analytics.md) |
 | 24 | Three unresolved data-model decisions | Deferred requirement | Deferred | Medium | Identity / exports / intakes | Resolve existing owner questions before dependent implementation | Later | Owner decisions and relevant stakeholders | [pending decisions](../School%20Admin%20Project%20Decisions.md#pending-owner-decisions--three-planning-ambiguities) |
 | 25 | Performance and scalability | Risk | Outstanding | Medium | Database / API / infrastructure | Profile representative workloads and demonstrate capacity | Pre-pilot | Realistic approved synthetic volumes and performance targets | [pagination evidence](backend-api-verification.md#student-listing-pagination-0025) |
-| 26 | Combined full-name search | Limitation | Outstanding | Low | students/views.py search | Consider full-name matching in separately authorised advanced search | Later | RW-VIEWS, visibility/search contract | [search implementation](../backend/apps/students/views.py) |
+| 26 | Combined full-name search | Limitation | Partially resolved | Low | students/views.py search | Complete Feature 3.4 verification and acceptance | SRA MVP | Scoped search checks, browser and PostgreSQL evidence | [search evidence](backend-api-verification.md#feature-34-advanced-student-search) |
 
 ## 4. Detailed findings
 
@@ -244,10 +244,10 @@ Each entry records the current state, impact and action; its milestone is a reco
 
 ### Finding 26 — Combined full-name search
 
-- **Current state / evidence:** q is matched as a whole with icontains against individual first/middle/last fields; Safari test found first plus last did not match. [search implementation](../backend/apps/students/views.py).
-- **Missing and consequence:** Staff may not find a student when entering their complete name.
-- **Recommended action:** Define and implement approved combined-name semantics in later search work; do not reopen accepted 2.10.
-- **Dependencies / milestone:** RW-VIEWS, visibility/search contract; Later.
+- **Current state / evidence:** At the historical 002.10 checkpoint, Safari found that a first-plus-last query did not match. Feature 3.4, reported published at `d7a3ca8`, adds matching of all partial name words across the same student's name fields. Candidate checks and security review were reported; required browser and PostgreSQL checks remain open. [Search evidence](backend-api-verification.md#feature-34-advanced-student-search).
+- **Missing and consequence:** The change has not completed its applicable verification gate; behaviour under the remaining browser, access and database scenarios remains unverified.
+- **Recommended action:** Complete the approved Feature 3.4 verification and acceptance; preserve the historical 002.10 evidence.
+- **Dependencies / milestone:** Scoped search checks, browser and PostgreSQL evidence; SRA MVP.
 - **Verification and acceptance:** Test spacing, multiple names and tenant/visibility filtering without leaking hidden records. Acceptance requires the scoped behaviour and applicable independent reviews to pass; unavailable evidence remains unverified.
 - **Approval / owner:** Owner decides scope; school validates desired search behaviour.
 

@@ -77,6 +77,35 @@ and API checks, PostgreSQL and owner acceptance remain unverified. No GitHub
 Actions run was listed at the publication check; current remote CI is unverified.
 Publication does not constitute acceptance or deployment.
 
+## Feature 3.4 advanced student search
+
+GitHub reported the implementation pushed to `main` at `d7a3ca89dad5407ffd7bf6f95a7fc3d86d596ad2`;
+local `HEAD` and the cached `origin/main` match. For `q`, all whitespace-separated
+name words must match case-insensitive substrings in that same record's first,
+middle or last name, in any order. The whole trimmed query can still match a
+student number, an individual name field, email or phone. Existing school scope,
+status and archive filters, deletion visibility and paginated response apply.
+Search input longer than 512 characters or containing more than 32 words returns
+HTTP 400 with `{"q":"Search is too long."}`; the raw character limit is checked
+before trimming. Values at the limits are accepted. No list fields are added.
+
+The student page updates search after a 300 ms delay, clears stale results while
+waiting, resets to page one and retains Search/Enter. The interface explains the
+size limit on the corresponding error. See the [approved brief](features/3.4-advanced-student-search.md).
+
+The publication handoff reports 114 frontend tests, typecheck/build, 49 focused
+backend search and pagination tests, Ruff and diff check passing. Testing reported
+114 frontend tests, typecheck/build and a separate security review with no
+in-scope isolation or stale-response blocker; earlier candidate evidence includes
+78 SQLite checks and the oversized-query 400 check. The four recorded candidate
+blobs for the student UI/test and backend view/test match `d7a3ca8`; the hash
+comparison is not a new test run. School switching during pending debounce,
+live-browser expiry/revocation, an independent live-API browser check, PostgreSQL
+and current GitHub CI remain unverified. The owner approved Feature 3.4, while
+final acceptance still requires the applicable verification gate. No Actions run
+was listed at the publication check; publication does not establish acceptance
+or deployment.
+
 ### Current verification resolution — 15 December 2026
 
 GitHub `main` was verified at `ac1619b`; [CI run 49399596618](https://github.com/bamswag/School-Admin/actions/runs/49399596618) succeeded. Final synthetic prototype evidence at `2783473` includes PostgreSQL receipt-failure injection, Chrome revocation/expiry and Safari main lifecycle; see [final verification](#00210-final-verification--14-december-2026). Earlier statements below that checks or CI were unverified describe their historical checkpoints, not current final-gate status. Actual 60-minute elapsed browser expiry and Safari-specific revocation remain unverified as recorded there; live deployment remains gated.
