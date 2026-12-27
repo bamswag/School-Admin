@@ -87,6 +87,38 @@ def _aad(event):
     ).encode()
 
 
+def _settings_aad(event):
+    domain = ("student-field-snapshot" if event._meta.model_name == "studentfieldconfigurationsnapshot"
+              else "student-field-settings")
+    return json.dumps([domain, str(event.pk), str(event.organisation_id),
+                       str(event.actor_id), event.configuration_version, event.key_id], separators=(",", ":")).encode()
+
+
+@sensitive_variables()
+def encrypt_settings_event(event, before, after):
+    active, keys = _keyring()
+    event.key_id = active
+    nonce = os.urandom(NONCE_SIZE)
+    event.ciphertext = nonce + AESGCM(keys[active]).encrypt(
+        nonce, json.dumps({"before": before, "after": after}, separators=(",", ":")).encode(), _settings_aad(event)
+    )
+
+
+@sensitive_variables()
+def protected_settings_values(event):
+    _, keys = _keyring()
+    try:
+        encrypted = bytes(event.ciphertext)
+        if len(encrypted) < NONCE_SIZE + 16:
+            raise ValueError
+        plaintext = AESGCM(keys[event.key_id]).decrypt(
+            encrypted[:NONCE_SIZE], encrypted[NONCE_SIZE:], _settings_aad(event)
+        )
+        return json.loads(plaintext)
+    except (InvalidTag, KeyError, TypeError, ValueError):
+        raise AuditUnavailable from None
+
+
 @sensitive_variables()
 def encrypt_event(event, student, subject, before, after):
     active, keys = _keyring()

@@ -48,11 +48,13 @@ class StudentRecord(models.Model):
         "accounts.User", on_delete=models.PROTECT, null=True, blank=True, related_name="updated_students"
     )
     version = models.PositiveIntegerField(default=1)
+    field_configuration_version = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints = [
+            models.UniqueConstraint(fields=["id", "organisation"], name="student_id_school_unique"),
             models.CheckConstraint(
                 condition=(
                     models.Q(deleted_at__isnull=True, deleted_by__isnull=True)
@@ -104,6 +106,30 @@ class StudentFieldConfiguration(models.Model):
             raise ValidationError({"organisation": "Only institutions can own student field settings."})
 
 
+class StudentFieldSettingsAudit(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organisation = models.ForeignKey(Organisation, on_delete=models.PROTECT)
+    actor = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
+    configuration_version = models.PositiveIntegerField()
+    key_id = models.CharField(max_length=64)
+    ciphertext = models.BinaryField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StudentFieldConfigurationSnapshot(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organisation = models.ForeignKey(Organisation, on_delete=models.PROTECT)
+    actor = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
+    configuration_version = models.PositiveIntegerField()
+    key_id = models.CharField(max_length=64)
+    ciphertext = models.BinaryField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["organisation", "configuration_version"],
+                                               name="unique_student_field_snapshot_version")]
+
+
 class CustomStudentField(models.Model):
     class Type(models.TextChoices):
         SHORT_TEXT = "short_text", "Short text"
@@ -125,6 +151,7 @@ class CustomStudentField(models.Model):
 
     class Meta:
         constraints = [
+            models.UniqueConstraint(fields=["id", "organisation"], name="custom_field_id_school_unique"),
             models.UniqueConstraint(fields=["organisation", "name_key"], name="unique_custom_field_name_per_school"),
             models.CheckConstraint(condition=models.Q(version__gte=1), name="custom_field_version_positive"),
         ]
@@ -156,18 +183,22 @@ class CustomStudentField(models.Model):
 class CustomStudentAnswer(models.Model):
     student = models.ForeignKey(StudentRecord, on_delete=models.PROTECT, related_name="custom_answers")
     field = models.ForeignKey(CustomStudentField, on_delete=models.PROTECT, related_name="answers")
-    value = models.JSONField()
+    organisation = models.ForeignKey(Organisation, on_delete=models.PROTECT)
+    value = models.JSONField(blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["student", "field"], name="unique_custom_answer_per_student")]
 
     def clean(self):
-        if self.student.organisation_id != self.field.organisation_id:
+        if (self.student.organisation_id != self.field.organisation_id
+                or self.organisation_id != self.student.organisation_id):
             raise ValidationError({"field": "Field must belong to the student's institution."})
 
     def save(self, *args, **kwargs):
         with transaction.atomic():
             self.field = CustomStudentField.objects.select_for_update().get(pk=self.field_id)
+            if not self.organisation_id:
+                self.organisation_id = self.student.organisation_id
             self.full_clean()
             return super().save(*args, **kwargs)
 

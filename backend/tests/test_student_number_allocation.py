@@ -109,13 +109,13 @@ def test_postgresql_concurrent_creates_allocate_distinct_numbers(school_data, mo
     second_pid = Queue()
     first_holding_lock = Event()
     release_first = Event()
-    allocate = services._allocate_student_number
+    lock_writer = services._lock_writer
     audit = services._audit
 
-    def report_waiter(organisation):
+    def report_waiter(actor, organisation_id):
         if first_holding_lock.is_set():
             second_pid.put(connection.connection.info.backend_pid)
-        return allocate(organisation)
+        return lock_writer(actor, organisation_id)
 
     def hold_first_after_audit(*args, **kwargs):
         audit(*args, **kwargs)
@@ -133,7 +133,7 @@ def test_postgresql_concurrent_creates_allocate_distinct_numbers(school_data, mo
         finally:
             connections.close_all()
 
-    monkeypatch.setattr(services, "_allocate_student_number", report_waiter)
+    monkeypatch.setattr(services, "_lock_writer", report_waiter)
     monkeypatch.setattr(services, "_audit", hold_first_after_audit)
     with ThreadPoolExecutor(max_workers=2) as workers:
         first = workers.submit(create)

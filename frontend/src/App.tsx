@@ -342,7 +342,7 @@ export default function App() {
                 )
               ) : (
                 <Students key={workspaceKey} scope={currentScope} institution={current.organisation.name}
-                  studentId={route.id} editing={route.edit} history={route.history} deleted={route.deleted} canCreate={canCreate} heading={heading} follow={follow}
+                  studentId={route.id} editing={route.edit} history={route.history} deleted={route.deleted} fields={route.fields} canCreate={canCreate} heading={heading} follow={follow}
                   draft={draft} onSaved={onSaved} />
               )
             ) : current && currentScope && !view.denied ? (

@@ -26,7 +26,7 @@ Statuses are relative to the complete finding, not proof of deployment readiness
 | 11 | Privileged platform administration | Deferred requirement | Deferred | High | 002.9C-P / privileged access | Build separately protected platform lifecycle | Later | MFA, hold authority, internal audit, Gate 3 | [§24.3](../School%20Admin%20Project%20Master%20Plan.md#243-task-002-completion-roadmap) |
 | 12 | Production security assurance | Risk | Partially resolved | Critical | Infrastructure / application | Complete deployment-specific independent assurance | Production | Hosting, operational configuration, contracts and Gate 3 | [final verification](backend-api-verification.md#00210-final-verification--14-december-2026) |
 | 13 | End-to-end and deployment verification | Risk | Partially resolved | Medium | CI / browsers / operations | Close deployment-specific and recorded coverage gaps | Pre-pilot | Release environment, owner acceptance | [final verification](backend-api-verification.md#00210-final-verification--14-december-2026) |
-| 14 | Configurable student fields | Missing feature | Outstanding | High | Student schema / validation | Support approved per-school field rules and versions | SRA MVP | School validation; schema/version and privacy decisions | [models](../backend/apps/students/models.py) |
+| 14 | Configurable student fields | Missing feature | Partially resolved | High | Student schema / validation | Complete approved school field rules, integration and verification | SRA MVP | Configuration versions, audit, concurrency, PostgreSQL and school/privacy decisions | [foundation evidence](backend-api-verification.md#feature-35-custom-fields-foundation) |
 | 15 | Field and record visibility | Missing feature | Outstanding | High | Student projections / queries | Enforce approved per-record and per-field restrictions | SRA MVP | School policy; search/count/export contracts | [scoped views](../backend/apps/students/views.py) |
 | 16 | CSV and Excel imports | Missing feature | Outstanding | High | Import service / jobs | Build reviewed, validated and repeat-safe imports | SRA MVP | Fields, duplicate review, school formats and cutoff | [future work](../School%20Admin%20Project%20Master%20Plan.md#28-dependency-driven-future-workstreams) |
 | 17 | CSV and Excel exports | Missing feature | Outstanding | High | School export / jobs | Deliver permission-scoped and audited exports | SRA MVP | Visibility rules, approved fields, job/download policy | [future work](../School%20Admin%20Project%20Master%20Plan.md#28-dependency-driven-future-workstreams) |
@@ -136,10 +136,10 @@ Each entry records the current state, impact and action; its milestone is a reco
 
 ### Finding 14 — Configurable student fields
 
-- **Current state / evidence:** Current model and serializers use fixed fields; school-specific settings are planned. [models](../backend/apps/students/models.py).
-- **Missing and consequence:** A fixed schema may not fit institutional workflows.
-- **Recommended action:** Add approved typed custom/required settings; new requirements apply to new records only.
-- **Dependencies / milestone:** School validation; schema/version and privacy decisions; SRA MVP.
+- **Current state / evidence:** The partial foundation reported published at `a16a996` adds configuration and answer models, a typed validation helper and a school-scoped read-only configuration endpoint. [Foundation evidence](backend-api-verification.md#feature-35-custom-fields-foundation).
+- **Missing and consequence:** Settings writes, student create/edit/profile integration, enforced requiredness for new versus older records, protected audit, configuration concurrency and independent PostgreSQL verification remain incomplete. The foundation alone cannot deliver the approved workflow.
+- **Recommended action:** Complete and independently verify the authorised custom-fields delivery; newly required fields must not block unrelated edits of older records. Keep visibility controls separately authorised.
+- **Dependencies / milestone:** Configuration versions, audit, concurrency, PostgreSQL, school validation and privacy decisions; SRA MVP.
 - **Verification and acceptance:** Test config versions, older records, constraints, safe changes and tenant isolation. Acceptance requires the scoped behaviour and applicable independent reviews to pass; unavailable evidence remains unverified.
 - **Approval / owner:** Owner and school define fields; legal/privacy review for live.
 

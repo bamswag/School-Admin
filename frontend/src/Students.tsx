@@ -8,6 +8,8 @@ import { StudentRestore } from "./StudentRestore";
 import { StudentDeletion } from "./StudentDeletion";
 import { DeletedStudents } from "./DeletedStudents";
 import { StudentHistory } from "./StudentHistory";
+import { StudentFieldSettings } from "./StudentFieldSettings";
+import type { CustomValue } from "./CustomStudentFields";
 import { useStudentRequest } from "./studentRequest";
 
 export const studentsPath = "/app/students";
@@ -15,9 +17,10 @@ export const newStudentPath = studentsPath + "/new";
 const studentsApi = "/api/v1/students/";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function studentRoute(path: string): { id?: string; create?: true; deleted?: true; edit?: boolean; history?: boolean } | undefined {
+export function studentRoute(path: string): { id?: string; create?: true; deleted?: true; fields?: true; edit?: boolean; history?: boolean } | undefined {
   if (path === studentsPath || path === studentsPath + "/") return {};
   if (path === newStudentPath || path === newStudentPath + "/") return { create: true };
+  if (path === studentsPath + "/fields" || path === studentsPath + "/fields/") return { fields: true };
   if (path === studentsPath + "/deleted" || path === studentsPath + "/deleted/") return { deleted: true };
   const match = /^\/app\/students\/([^/]+)(?:\/(edit|history))?\/?$/.exec(path);
   if (!match) return undefined;
@@ -34,7 +37,7 @@ type StudentRow = {
   status?: string;
 };
 
-type StudentDetail = StudentRow & EditableStudent & { emergency_contacts?: Contact[] };
+type StudentDetail = StudentRow & EditableStudent & { emergency_contacts?: Contact[]; custom_field_values?: CustomValue[] };
 
 type StudentPage = {
   count: number;
@@ -68,6 +71,7 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
   studentId?: string;
   history?: boolean;
   deleted?: boolean;
+  fields?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState({ query: "", page: 1, pageSize: 25, includeArchived: false, status: "" });
@@ -87,6 +91,8 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
 
   if (props.deleted) return props.canCreate ? <DeletedStudents scope={props.scope} follow={props.follow} /> :
     <p role="alert">You do not have permission to view deleted students.</p>;
+  if (props.fields) return props.canCreate ? <StudentFieldSettings scope={props.scope} draft={props.draft} /> :
+    <p role="alert">You do not have permission to configure student fields.</p>;
   if (studentId && history) {
     return <StudentHistory key={studentId} {...props} studentId={uuid.test(studentId) ? studentId : undefined}
       detailPath={uuid.test(studentId) ? `${studentsPath}/${studentId}` : studentsPath} />;
@@ -142,13 +148,14 @@ export function Students({ studentId, history, ...props }: ScreenProps & Editing
       </select>
       </div>
       </div>
-      <StudentResults scope={props.scope} follow={props.follow} filter={filter} view={view} pending={search.trim() !== filter.query}
+      <StudentResults scope={props.scope} follow={props.follow} canEditFields={props.canCreate} filter={filter} view={view} pending={search.trim() !== filter.query}
         changePage={(page) => setFilter({ ...filter, page })} />
     </div>
   );
 }
 
-function StudentResults({ scope, follow, filter, changePage, view, pending }: Pick<ScreenProps, "scope" | "follow"> & {
+function StudentResults({ scope, follow, filter, changePage, view, pending, canEditFields }: Pick<ScreenProps, "scope" | "follow"> & {
+  canEditFields: boolean;
   filter: { query: string; page: number; pageSize: number; includeArchived: boolean; status: string };
   view: "table" | "card";
   pending: boolean;
@@ -167,12 +174,16 @@ function StudentResults({ scope, follow, filter, changePage, view, pending }: Pi
   const next = !!data?.next;
   return (
     <section className="student-results" aria-label="Student search results">
+      <div className="student-results-header">
       <div role="status">
         {!result ? "Loading students…" : data && (
           data.count === 0
             ? filter.status ? "No students match your filters." : filter.query ? "No students match your search." : "No students to display for this institution."
             : `${data.count} ${data.count === 1 ? "student" : "students"} found.`
         )}
+      </div>
+      {canEditFields && <a className="edit-fields-link" href={studentsPath + "/fields"}
+        onClick={event => follow(event, studentsPath + "/fields")}>Edit fields</a>}
       </div>
       {result && !data && (
         <>
@@ -282,7 +293,20 @@ function Detail({ scope, institution, heading, follow, studentId, canCreate, edi
           {fields.filter(([, key]) => key in student!).map(([label, key]) => (
             <div key={label}><dt>{label}</dt><dd>{student![key] || "Not provided"}</dd></div>
           ))}
-        </dl></section>
+        </dl>
+        {student?.custom_field_values?.some(field => field.active) && <section aria-labelledby="custom-values-heading">
+          <h2 id="custom-values-heading">Custom fields</h2><dl className="student-detail">
+            {student.custom_field_values.filter(field => field.active).map(field => <div key={field.id}>
+              <dt>{field.name}</dt><dd>{typeof field.value === "boolean" ? (field.value ? "Yes" : "No") : field.value || "Not provided"}</dd>
+            </div>)}
+          </dl></section>}
+        {student?.custom_field_values?.some(field => !field.active) && <section aria-labelledby="inactive-values-heading">
+          <h2 id="inactive-values-heading">Inactive fields</h2><dl className="student-detail">
+            {student.custom_field_values.filter(field => !field.active).map(field => <div key={field.id}>
+              <dt>{field.name}</dt><dd>{typeof field.value === "boolean" ? (field.value ? "Yes" : "No") : field.value || "Not provided"}</dd>
+            </div>)}
+          </dl></section>}
+        </section>
         <div className="profile-side"><div inert={lifecycleLocked}>
           <EmergencyContacts scope={scope} studentId={student!.id}
             initialContacts={student!.emergency_contacts ?? []} canManage={canCreate && !student!.archived_at} draft={draft} />

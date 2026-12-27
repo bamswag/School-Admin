@@ -178,7 +178,7 @@ def test_postgresql_concurrent_student_updates_preserve_first_write(school_data,
     first_pid = Queue()
     second_pid = Queue()
     audit = services._audit
-    lock_student = services._lock_student
+    lock_writer = services._lock_writer
 
     def hold_first_write(actor, *args, **kwargs):
         audit(actor, *args, **kwargs)
@@ -187,13 +187,13 @@ def test_postgresql_concurrent_student_updates_preserve_first_write(school_data,
             first_saved.set()
             assert release_first.wait(10)
 
-    def signal_second_lock(record):
+    def signal_second_lock(actor, organisation_id):
         if first_saved.is_set():
             second_pid.put(connection.connection.info.backend_pid)
-        return lock_student(record)
+        return lock_writer(actor, organisation_id)
 
     monkeypatch.setattr(services, "_audit", hold_first_write)
-    monkeypatch.setattr(services, "_lock_student", signal_second_lock)
+    monkeypatch.setattr(services, "_lock_writer", signal_second_lock)
 
     def save(actor, name):
         client = APIClient()

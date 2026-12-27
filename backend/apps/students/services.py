@@ -4,13 +4,24 @@ from django.db.models import F
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from apps.accounts.models import Membership
 from apps.identity.models import Person
 from apps.organisations.models import Organisation
 
 from .audit import encrypt_event, snapshot
-from .models import CONTACT_CAP_MESSAGE, MAX_EMERGENCY_CONTACTS, AuditEvent, EmergencyContact, StudentRecord
+from .custom_fields import validate_custom_value
+from .models import (
+    CONTACT_CAP_MESSAGE,
+    MAX_EMERGENCY_CONTACTS,
+    AuditEvent,
+    CustomStudentAnswer,
+    CustomStudentField,
+    EmergencyContact,
+    StudentFieldConfiguration,
+    StudentRecord,
+)
 
 
 class StudentConflict(Exception):
@@ -31,6 +42,18 @@ def _lock_student(student):
     if locked.deleted_at is not None:
         raise Http404
     return locked
+
+
+def _lock_writer(actor, organisation_id):
+    from rest_framework.exceptions import PermissionDenied
+
+    organisation = Organisation.objects.select_for_update().get(pk=organisation_id)
+    if not organisation.is_active or not Membership.objects.select_for_update().filter(
+        user=actor, organisation=organisation, active=True,
+        role__in=[Membership.Role.INSTITUTION_ADMIN, Membership.Role.ADMIN_STAFF],
+    ).exists():
+        raise PermissionDenied("An active institution membership is required.")
+    return organisation
 
 
 def _lock_for_recovery(actor, student):
@@ -83,21 +106,83 @@ def _allocate_student_number(organisation):
     return f"{organisation.code}-{value:04d}"
 
 
+def _custom_changes(organisation, student, values, *, creating=False):
+    if not isinstance(values, dict):
+        raise ApiValidationError({"custom_values": "Enter valid custom field values."})
+    fields = {str(field.id): field for field in CustomStudentField.objects.select_for_update().filter(
+        organisation=organisation, active=True
+    )}
+    if set(values) - fields.keys():
+        raise ApiValidationError({"custom_values": "A custom field is unavailable."})
+    if creating:
+        missing = [field.name for key, field in fields.items() if field.required and
+                   (key not in values or values[key] is None or values[key] == "")]
+        if missing:
+            raise ApiValidationError({"custom_values": "Complete all required custom fields."})
+    existing = {str(answer.field_id): answer for answer in student.custom_answers.all()} if student else {}
+    changes = {}
+    for key, value in values.items():
+        field, answer = fields[key], existing.get(key)
+        try:
+            validated = "" if not creating and value == "" else validate_custom_value(
+                field.field_type, value, options=field.options, previous=answer.value if answer else None
+            )
+        except ValidationError:
+            if field.field_type == "number":
+                raise ApiValidationError({"custom_values": (
+                    f"{field.name} must have at most 14 digits before and four digits after the decimal point."
+                )}) from None
+            raise ApiValidationError({"custom_values": f"Enter a valid value for {field.name}."}) from None
+        if answer is None or answer.value != validated:
+            changes[key] = (field, answer, validated)
+    return changes
+
+
+def _save_custom_changes(actor, student, changes):
+    if not changes:
+        return
+    before, after = {}, {}
+    for key, (field, answer, value) in changes.items():
+        name = f"custom:{key}"
+        before[name] = answer.value if answer else None
+        after[name] = value
+        if answer:
+            answer.value = value
+            answer.save()
+        else:
+            CustomStudentAnswer.objects.create(student=student, field=field, value=value)
+    event = AuditEvent(actor=actor, organisation=student.organisation, student_record=student,
+                       event_type="student.updated", changed_fields=sorted(after))
+    encrypt_event(event, student, student, before, after)
+    event.save(force_insert=True)
+
+
 @transaction.atomic
-def create_student(actor, organisation, validated_data, contacts):
+def create_student(actor, organisation, validated_data, contacts, *, custom_values=None):
+    _lock_writer(actor, organisation.pk)
+    from .field_snapshots import retain_configuration
+
+    config = StudentFieldConfiguration.objects.filter(organisation=organisation).first()
+    missing = [field for field in (config.required_standard_fields if config else []) if not validated_data.get(field)]
+    if missing:
+        raise ApiValidationError({field: "This field is required for new students." for field in missing})
+    changes = _custom_changes(organisation, None, custom_values or {}, creating=True)
     if len(contacts) > MAX_EMERGENCY_CONTACTS:
         raise ValidationError({"emergency_contacts": "A student can have at most two emergency contacts."})
+    configuration_version = retain_configuration(organisation, actor)
     student_number = _allocate_student_number(organisation)
     student = StudentRecord(
         person=Person.objects.create(),
         organisation=organisation,
         created_by=actor,
         updated_by=actor,
+        field_configuration_version=configuration_version,
         student_number=student_number,
         **validated_data,
     )
     student.save()
     _audit(actor, student, "student.created", [*validated_data, "student_number"])
+    _save_custom_changes(actor, student, changes)
     for contact_data in contacts:
         contact = EmergencyContact.objects.create(student_record=student, **contact_data)
         _audit(actor, student, "contact.created", contact_data.keys(), subject=contact)
@@ -105,7 +190,8 @@ def create_student(actor, organisation, validated_data, contacts):
 
 
 @transaction.atomic
-def update_student(actor, student, expected_version, validated_data, *, reactivation_reason=None):
+def update_student(actor, student, expected_version, validated_data, *, reactivation_reason=None, custom_values=None):
+    _lock_writer(actor, student.organisation_id)
     student = _lock_student(student)
     if student.archived_at:
         raise StudentConflict("Archived student records are read-only.")
@@ -124,13 +210,14 @@ def update_student(actor, student, expected_version, validated_data, *, reactiva
     if not reactivating and reactivation_reason is not None:
         raise ValidationError({"reactivation_reason": "Only send a reason when reactivating a student."})
 
+    custom_changes = _custom_changes(student.organisation, student, custom_values or {})
     before = snapshot(student, validated_data)
     changed_fields = []
     for field, value in validated_data.items():
         if getattr(student, field) != value:
             setattr(student, field, value)
             changed_fields.append(field)
-    if not changed_fields:
+    if not changed_fields and not custom_changes:
         return student
     student.updated_by = actor
     student.version += 1
@@ -144,13 +231,15 @@ def update_student(actor, student, expected_version, validated_data, *, reactiva
             before=before,
             reactivation_reason=reactivation_reason,
         )
-    else:
+    elif changed_fields:
         _audit(actor, student, "student.updated", changed_fields, before=before)
+    _save_custom_changes(actor, student, custom_changes)
     return student
 
 
 @transaction.atomic
 def archive_student(actor, student, expected_version):
+    _lock_writer(actor, student.organisation_id)
     student = _lock_student(student)
     if student.archived_at:
         raise StudentConflict("Student record is already archived.")
@@ -167,6 +256,7 @@ def archive_student(actor, student, expected_version):
 
 @transaction.atomic
 def restore_archived_student(actor, student, expected_version, status):
+    _lock_writer(actor, student.organisation_id)
     student = _lock_student(student)
     if student.version != expected_version:
         raise StudentConflict(STALE_VERSION)
@@ -188,6 +278,7 @@ def restore_archived_student(actor, student, expected_version, status):
 
 @transaction.atomic
 def delete_student(actor, student, expected_version):
+    _lock_writer(actor, student.organisation_id)
     student = _lock_for_recovery(actor, student)
     if student.deleted_at is not None:
         raise Http404
@@ -204,6 +295,7 @@ def delete_student(actor, student, expected_version):
 
 @transaction.atomic
 def restore_deleted_student(actor, student, expected_version):
+    _lock_writer(actor, student.organisation_id)
     student = _lock_for_recovery(actor, student)
     if student.deleted_at is None or student.deleted_at <= timezone.now() - DELETION_WINDOW:
         raise Http404
@@ -231,6 +323,7 @@ def _require_contact_slot(active_contacts):
 
 @transaction.atomic
 def create_contact(actor, student, validated_data):
+    _lock_writer(actor, student.organisation_id)
     student = _lock_student(student)
     require_contact_writer(student)
     _require_contact_slot(student.emergency_contacts.active())
@@ -241,6 +334,7 @@ def create_contact(actor, student, validated_data):
 
 @transaction.atomic
 def update_contact(actor, student, contact, expected_version, validated_data):
+    _lock_writer(actor, student.organisation_id)
     student = _lock_student(student)
     require_contact_writer(student)
     contact = get_object_or_404(student.emergency_contacts.active(), pk=contact.pk)
@@ -262,6 +356,7 @@ def update_contact(actor, student, contact, expected_version, validated_data):
 
 @transaction.atomic
 def remove_contact(actor, student, contact):
+    _lock_writer(actor, student.organisation_id)
     student = _lock_student(student)
     require_contact_writer(student)
     contact = get_object_or_404(student.emergency_contacts.active(), pk=contact.pk)
@@ -274,6 +369,7 @@ def remove_contact(actor, student, contact):
 
 @transaction.atomic
 def restore_contact(actor, student, contact):
+    _lock_writer(actor, student.organisation_id)
     student = _lock_student(student)
     require_contact_writer(student)
     contact = get_object_or_404(student.emergency_contacts.recoverable(timezone.now()), pk=contact.pk)

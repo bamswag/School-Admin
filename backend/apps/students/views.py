@@ -13,6 +13,14 @@ from apps.organisations.models import Organisation
 
 from .audit import AuditUnavailable, protected_values
 from .errors import HistoryUnavailable, public_student_error
+from .field_settings import (
+    CustomFieldSettingsSerializer,
+    DeleteFieldSerializer,
+    StandardSettingsSerializer,
+    delete_custom_field,
+    update_custom_field,
+    update_standard_settings,
+)
 from .models import AuditHistoryRead, CustomStudentField, EmergencyContact, StudentFieldConfiguration, StudentRecord
 from .pagination import AuditHistoryPagination, StudentListPagination
 from .serializers import (
@@ -55,7 +63,7 @@ def get_scoped_object(queryset, **filters):
 
 
 class StudentRecordViewSet(viewsets.GenericViewSet):
-    http_method_names = ["get", "post", "patch", "head", "options"]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     serializer_class = StudentRecordSerializer
     pagination_class = StudentListPagination
 
@@ -94,9 +102,14 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
         if self.get_membership().role not in WRITE_ROLES:
             raise exceptions.PermissionDenied("This role cannot change student records.")
 
-    @action(detail=False, methods=["get"], url_path="field-configuration")
+    @action(detail=False, methods=["get", "patch"], url_path="field-configuration")
     def field_configuration(self, request):
         membership = self.get_membership()
+        if request.method == "PATCH":
+            self.require_writer()
+            serializer = StandardSettingsSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            update_standard_settings(membership.organisation, request.user, **serializer.validated_data)
         config = StudentFieldConfiguration.objects.filter(organisation=membership.organisation).first()
         fields = CustomStudentField.objects.filter(organisation=membership.organisation)
         if membership.role not in WRITE_ROLES:
@@ -110,6 +123,32 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
         })
         add_never_cache_headers(response)
         return response
+
+    @action(detail=False, methods=["post"], url_path="custom-fields")
+    def custom_fields(self, request):
+        self.require_writer()
+        serializer = CustomFieldSettingsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        field = update_custom_field(self.get_membership().organisation, request.user, serializer.validated_data)
+        return Response({"id": str(field.id), "name": field.name, "active": field.active},
+                        status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["patch", "delete"], url_path=r"custom-fields/(?P<field_id>[^/.]+)")
+    def custom_field(self, request, field_id=None):
+        self.require_writer()
+        if request.method == "DELETE":
+            serializer = DeleteFieldSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            delete_custom_field(
+                self.get_membership().organisation, request.user, serializer.validated_data["version"], field_id
+            )
+            return Response({"deleted": True})
+        serializer = CustomFieldSettingsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        field = update_custom_field(
+            self.get_membership().organisation, request.user, serializer.validated_data, field_id
+        )
+        return Response({"id": str(field.id), "name": field.name, "active": field.active})
 
     def get_queryset(self):
         queryset = StudentRecord.objects.filter(
@@ -161,7 +200,9 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
         serializer = StudentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         contacts = serializer.validated_data.pop("emergency_contacts", [])
-        student = create_student(request.user, self.get_membership().organisation, serializer.validated_data, contacts)
+        custom_values = serializer.validated_data.pop("custom_values", {})
+        student = create_student(request.user, self.get_membership().organisation, serializer.validated_data, contacts,
+                                 custom_values=custom_values)
         return Response(StudentRecordSerializer(student).data, status=status.HTTP_201_CREATED)
 
     def partial_update(self, request, pk=None):
@@ -173,8 +214,10 @@ class StudentRecordViewSet(viewsets.GenericViewSet):
         if expected_version is None:
             raise exceptions.ValidationError({"version": "This field is required."})
         reason = serializer.validated_data.pop("reactivation_reason", None)
+        custom_values = serializer.validated_data.pop("custom_values", {})
         student = update_student(
-            request.user, student, expected_version, serializer.validated_data, reactivation_reason=reason
+            request.user, student, expected_version, serializer.validated_data, reactivation_reason=reason,
+            custom_values=custom_values,
         )
         return Response(StudentRecordSerializer(student).data)
 

@@ -66,6 +66,18 @@ class ContactRecoverySerializer(serializers.ModelSerializer):
 
 class StudentRecordSerializer(serializers.ModelSerializer):
     emergency_contacts = serializers.SerializerMethodField()
+    custom_values = serializers.SerializerMethodField()
+    custom_field_values = serializers.SerializerMethodField()
+
+    def get_custom_values(self, student):
+        return {str(answer.field_id): answer.value for answer in student.custom_answers.filter(
+            field__organisation_id=student.organisation_id
+        )}
+
+    def get_custom_field_values(self, student):
+        answers = student.custom_answers.filter(field__organisation_id=student.organisation_id).select_related("field")
+        return [{"id": str(answer.field_id), "name": answer.field.name, "type": answer.field.field_type,
+                 "active": answer.field.active, "value": answer.value} for answer in answers]
 
     def get_emergency_contacts(self, student):
         contacts = getattr(student, "active_emergency_contacts", None)
@@ -98,12 +110,15 @@ class StudentRecordSerializer(serializers.ModelSerializer):
             "updated_at",
             "version",
             "emergency_contacts",
+            "custom_values",
+            "custom_field_values",
         ]
         read_only_fields = fields
 
 
 class StudentCreateSerializer(RejectUnsupportedFields, serializers.ModelSerializer):
     emergency_contacts = EmergencyContactSerializer(many=True, required=False, write_only=True)
+    custom_values = serializers.DictField(required=False, write_only=True)
 
     class Meta:
         model = StudentRecord
@@ -123,6 +138,7 @@ class StudentCreateSerializer(RejectUnsupportedFields, serializers.ModelSerializ
             "postcode",
             "country",
             "emergency_contacts",
+            "custom_values",
         ]
 
     def validate_emergency_contacts(self, contacts):
@@ -135,6 +151,7 @@ class StudentCreateSerializer(RejectUnsupportedFields, serializers.ModelSerializ
 
 class StudentUpdateSerializer(RejectUnsupportedFields, serializers.ModelSerializer):
     version = serializers.IntegerField(min_value=1, write_only=True)
+    custom_values = serializers.DictField(required=False, write_only=True)
     reactivation_reason = serializers.CharField(
         max_length=REACTIVATION_REASON_MAX_LENGTH, required=False, write_only=True
     )
@@ -158,6 +175,7 @@ class StudentUpdateSerializer(RejectUnsupportedFields, serializers.ModelSerializ
             "country",
             "status",
             "version",
+            "custom_values",
             "reactivation_reason",
         ]
 

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -40,6 +40,42 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it.each(["institution_admin", "admin_staff"])("offers field settings in student results for %s", async role => {
+  fetchMock.mockResolvedValueOnce(session([{ ...north, role }])).mockResolvedValueOnce(page())
+    .mockResolvedValueOnce(Response.json({ version: 1, required_standard_fields: [], fields: [] }));
+  render(<App />);
+  await screen.findByRole("link", { name: "Avery Example" });
+  const results = screen.getByRole("region", { name: "Student search results" });
+  const link = within(results).getByRole("link", { name: "Edit fields" });
+  expect(link.getAttribute("href")).toBe("/app/students/fields");
+  expect(within(screen.getByRole("navigation", { name: "Institution navigation" }))
+    .queryByRole("link", { name: "Student fields" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Card view" }));
+  expect(within(results).getByRole("link", { name: "Edit fields" })).toBeTruthy();
+  fireEvent.click(link);
+  await screen.findByRole("heading", { name: "Student fields" });
+});
+
+it("keeps field settings reachable while results load or are empty, but hides them from readers", async () => {
+  let finish!: (response: Response) => void;
+  fetchMock.mockResolvedValueOnce(session([north]))
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const rendered = render(<App />);
+  await screen.findByText("Loading students…");
+  expect(within(screen.getByRole("region", { name: "Student search results" }))
+    .getByRole("link", { name: "Edit fields" })).toBeTruthy();
+  await act(async () => finish(page([])));
+  await screen.findByText("No students to display for this institution.");
+  expect(screen.getByRole("link", { name: "Edit fields" })).toBeTruthy();
+  rendered.unmount();
+  window.history.replaceState(null, "", route);
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValueOnce(session([south])).mockResolvedValueOnce(page([]));
+  render(<App />);
+  await screen.findByText("No students to display for this institution.");
+  expect(screen.queryByRole("link", { name: "Edit fields" })).toBeNull();
 });
 
 it("shares scoped status, search and pagination between table and card views", async () => {
@@ -154,6 +190,21 @@ it("groups the full student profile and writer actions into labelled sections", 
   expect(information.textContent).toContain("Not provided");
   expect(screen.getByRole("region", { name: "Record activity" }).textContent).toContain("History");
   expect(screen.getByRole("region", { name: "Emergency contacts" })).toBeTruthy();
+});
+
+it("displays saved active and inactive custom values separately on profiles", async () => {
+  window.history.replaceState(null, "", route + "/" + student.id);
+  fetchMock.mockResolvedValueOnce(session([{ ...north, role: "read_only" }]))
+    .mockResolvedValueOnce(Response.json({ ...student, version: 1, custom_field_values: [
+      { id: "a", name: "Current level", type: "short_text", active: true, value: "Fictional" },
+      { id: "b", name: "Former level", type: "short_text", active: false, value: "Historic" },
+    ] }));
+  render(<App />);
+  const active = await screen.findByRole("region", { name: "Custom fields" });
+  const inactive = screen.getByRole("region", { name: "Inactive fields" });
+  expect(active.textContent).toContain("Fictional");
+  expect(inactive.textContent).toContain("Historic");
+  expect(screen.queryByRole("link", { name: "Edit student" })).toBeNull();
 });
 
 it("resets to page one when status changes and keeps the other filters", async () => {

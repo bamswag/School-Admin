@@ -15,6 +15,7 @@ const session = (memberships = [brs, sra]) => Response.json({
 const empty = () => Response.json({ count: 0, next: null, previous: null, results: [] });
 const anonymous = () => Response.json({ authenticated: false, user: null, memberships: [] });
 const fetchMock = vi.fn<typeof fetch>();
+let customFields: object[] = [];
 const submit = () => fireEvent.click(screen.getByRole("button", { name: "Save student" }));
 const firstName = () => screen.getByLabelText("Legal first name") as HTMLInputElement;
 const fill = (dob = "2004-01-02") => {
@@ -27,7 +28,41 @@ beforeEach(() => {
   window.history.replaceState(null, "", create);
   document.cookie = "csrftoken=creation-token; Path=/";
   fetchMock.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
+  customFields = [];
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).includes("/field-configuration/")
+      ? Promise.resolve(Response.json({ version: 1, required_standard_fields: [], fields: customFields }))
+      : fetchMock(input, init));
+});
+
+it("submits active custom values on creation", async () => {
+  customFields = [{ id: "field-1", name: "Level", type: "number", active: true, required: true, options: [] }];
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(Response.json(record, { status: 201 }))
+    .mockResolvedValueOnce(Response.json(record));
+  render(<App />);
+  await screen.findByLabelText("Level");
+  fill();
+  fireEvent.change(screen.getByLabelText("Level"), { target: { value: "-12.5" } });
+  submit();
+  await screen.findByText("Student ID BRS-0001 assigned.");
+  const call = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
+  expect(JSON.parse(String(call?.[1]?.body)).custom_values).toEqual({ "field-1": "-12.5" });
+});
+
+it("provides a date picker and submits a consistent custom date value", async () => {
+  customFields = [{ id: "field-date", name: "Start date", type: "date", active: true, required: true, options: [] }];
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(Response.json(record, { status: 201 }))
+    .mockResolvedValueOnce(Response.json(record));
+  render(<App />);
+  const date = await screen.findByLabelText("Start date") as HTMLInputElement;
+  expect(date.type).toBe("date");
+  expect(date.getAttribute("aria-describedby")).toBe("custom:field-date-help");
+  fill();
+  fireEvent.change(date, { target: { value: "2026-12-27" } });
+  submit();
+  await screen.findByText("Student ID BRS-0001 assigned.");
+  const call = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
+  expect(JSON.parse(String(call?.[1]?.body)).custom_values).toEqual({ "field-date": "2026-12-27" });
 });
 
 afterEach(() => {
@@ -45,6 +80,7 @@ it("opens the form from the list, sends one scoped POST and opens the assigned r
   await screen.findByText("No students to display for this institution.");
   fireEvent.click(screen.getByRole("link", { name: "New student" }));
   await screen.findByRole("heading", { name: "New student" });
+  await screen.findByLabelText("Legal first name");
   expect(screen.getByRole("textbox", { name: "Gender" })).toBeTruthy();
   fill();
   submit();
@@ -69,6 +105,7 @@ it("shows required and server field errors accessibly, preserves the draft on un
     .mockRejectedValueOnce(new TypeError("offline"));
   render(<App />);
   await screen.findByRole("heading", { name: "New student" });
+  await screen.findByLabelText("Legal first name");
   submit();
   expect(firstName().getAttribute("aria-invalid")).toBe("true");
   expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -105,6 +142,7 @@ it("warns on navigation and switching and ignores a late save from the old schoo
     .mockResolvedValueOnce(session());
   render(<App />);
   await screen.findByRole("heading", { name: "New student" });
+  await screen.findByLabelText("Legal first name");
   fill();
   fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
   expect(firstName().value).toBe("Fictional");
@@ -126,6 +164,7 @@ it("clears the form on sign-out", async () => {
   fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(anonymous());
   render(<App />);
   await screen.findByRole("heading", { name: "New student" });
+  await screen.findByLabelText("Legal first name");
   fill();
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
   await screen.findByRole("heading", { name: "Sign in" });
@@ -137,6 +176,7 @@ it("clears the draft after the server expires the session", async () => {
     .mockResolvedValueOnce(anonymous());
   render(<App />);
   await screen.findByRole("heading", { name: "New student" });
+  await screen.findByLabelText("Legal first name");
   fill();
   submit();
   await screen.findByText("Your session expired. Sign in again.");

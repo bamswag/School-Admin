@@ -151,7 +151,7 @@ def test_postgresql_contact_writes_serialize_last_slot(school_data, monkeypatch,
     EmergencyContact.objects.create(student_record=student, **CONTACT)
     removed = EmergencyContact.objects.create(student_record=student, removed_at=timezone.now(), **CONTACT)
     audit = services._audit
-    lock_student = services._lock_student
+    lock_writer = services._lock_writer
     first_holds_lock = Event()
     release_first = Event()
     first_pid, second_pid = Queue(), Queue()
@@ -163,10 +163,10 @@ def test_postgresql_contact_writes_serialize_last_slot(school_data, monkeypatch,
             first_holds_lock.set()
             assert release_first.wait(20)
 
-    def report_second_lock(record):
+    def report_second_lock(actor, organisation_id):
         if first_holds_lock.is_set():
             second_pid.put(connection.connection.info.backend_pid)
-        return lock_student(record)
+        return lock_writer(actor, organisation_id)
 
     def post(path):
         client = APIClient()
@@ -178,7 +178,7 @@ def test_postgresql_contact_writes_serialize_last_slot(school_data, monkeypatch,
             connections.close_all()
 
     monkeypatch.setattr(services, "_audit", hold_first_after_audit)
-    monkeypatch.setattr(services, "_lock_student", report_second_lock)
+    monkeypatch.setattr(services, "_lock_writer", report_second_lock)
     with ThreadPoolExecutor(max_workers=2) as workers:
         first = workers.submit(post, url)
         try:

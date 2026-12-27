@@ -106,6 +106,130 @@ final acceptance still requires the applicable verification gate. No Actions run
 was listed at the publication check; publication does not establish acceptance
 or deployment.
 
+## Feature 3.5 custom-fields foundation
+
+GitHub reported the partial foundation pushed to `main` at
+`a16a996ad518acc8fc9ef6b6abec7945d3c266d0`; local `HEAD` and cached
+`origin/main` match. Migration `students.0008` adds school configuration,
+custom-field definitions and answers. The model methods normalise field names,
+enforce per-school name uniqueness and reject cross-school answers or a type
+change to a populated field. A separate helper validates the six approved
+value types; it is not yet integrated into student create or edit.
+
+The preliminary read-only `GET /api/v1/students/field-configuration/` requires
+an active institution membership and returns `{version, required_standard_fields,
+fields}` for the selected school. Without a saved configuration, the response
+defaults to version `1` and an empty standard-field list. Each field includes
+`id`, `name`, `type`, `required`, `active`, `options` and `version`. Institution
+administrators and administrative staff can see active and inactive definitions;
+read-only staff see active definitions. Revoked membership returns `403`; the
+response is marked not to cache. This is a preliminary read contract, not a
+settings-write or student-answer API.
+
+The publication handoff reports 25 focused SQLite tests, Ruff, Django system
+check, migration drift and diff check passing. GitHub subsequently verified that
+[Actions run 51776257292](https://github.com/bamswag/School-Admin/actions/runs/51776257292)
+passed at `a16a996`. That CI result covers the published foundation only, not
+the later uncommitted candidate. Early independent design review
+identified unresolved scope/API, configuration snapshots and optimistic
+concurrency, protected audit, retired-option handling, PostgreSQL migration and
+race evidence. At `a16a996`, settings writes, standard requiredness enforcement,
+student create/edit/profile integration, protected audit and concurrency were
+incomplete. Later uncommitted work is tracked separately in the central register;
+the foundation CI result does not verify it. Full feature verification, owner acceptance and
+deployment are not established. Read-only visibility controls are a separately
+unauthorised delivery. See the [approved brief](features/3.5-custom-fields-visibility.md).
+
+### Feature 3.5 working candidate (uncommitted)
+
+The working diff adds versioned school settings writes and custom answers on
+student create, edit and detail. Migration `0012` validates existing answer
+school relationships before backfill; PostgreSQL composite foreign keys bind
+each answer to its student and field in the same school. Old writers must be
+fenced before migration. The migration is forward-only and should be rehearsed
+on a populated synthetic copy, including an invalid-data failure case, before
+activation. PostgreSQL checks on this working candidate are described below;
+independent verification and production activation remain separate gates.
+On the uncommitted `0012` candidate, a disposable SQLite rehearsal migrated one
+valid existing answer and retained its value while backfilling its school. A
+separate database containing a cross-school answer rejected the migration and
+retained its original answer and pre-migration schema. This does not establish
+PostgreSQL behaviour or concurrent-writer safety.
+
+An implementation-run PostgreSQL 17 suite passed 254 tests on the uncommitted
+candidate. Tests observed blocking and successful resolution for competing
+settings writes, settings versus student creation, contact versus student edits,
+and answer insertion versus each parent-school change in both orders. The
+contact/student test first exposed a lock-order deadlock; the candidate now
+acquires the school lock before the student lock across those write paths.
+Populated `0008`–`0013` upgrade retained a synthetic answer; an invalid
+cross-school answer stopped `0012` with the old answer and schema intact. A
+separate partial `0012`–`0013` upgrade retained the existing audit and returned
+`503` on settings/student writes without fabricating history. On a disposable
+database, an explicitly configured non-owner role had SELECT/INSERT and lacked
+UPDATE/DELETE/TRUNCATE on both new audit tables; actual TRUNCATE was denied and
+the append-only triggers rejected owner UPDATE/DELETE. These were synthetic
+checks, not verification of any deployed role or a recovery procedure.
+The relevant candidate blobs are `services.py` `c7e942a`, migration `0012`
+`7ac2dd7`, migration `0013` `89807c8`, and PostgreSQL test `c3ebae4`.
+After the lock-order changes, the implementation-run SQLite suite passed 242
+tests with 12 PostgreSQL-only skips; Ruff, Django checks and migration drift
+also passed. The frontend suite passed 125 tests, typecheck and production
+build. A synthetic desktop keyboard check verified opening the field panel,
+tabbing through its controls, saving, the success announcement and restored
+heading focus. The corresponding settings UI and test blobs are `f88b16d` and
+`7a4bd6e`.
+
+Testing independently reported 254 PostgreSQL tests and 125 frontend tests
+passing, with typecheck and build. A separate database reviewer reported 49
+focused PostgreSQL passes, a populated `0011`–`0013` upgrade and a synthetic
+restricted-role privilege check. A separate security reviewer reported no
+obvious lock-order or tenant blocker; writes within a school now serialize on
+the school row and throughput has not been measured. Testing independently
+exercised the focus and save feedback in a synthetic mock desktop browser.
+Testing subsequently reported a separate reviewer independently rehearsed the
+dirty PostgreSQL upgrade: migration stopped, was not recorded, and the original
+synthetic answer, foreign keys and pre-migration schema remained intact. A
+separate security reviewer used a live synthetic Django API in desktop Chrome
+to verify read-only settings denial, revoked membership clearing the draft and
+discarding a delayed save after switching schools. Independent axe and deployed
+privileges remain unverified. The old intermittent deletion-test timeout did
+not recur in 10 focused implementation-run repetitions; its cause remains
+unexplained.
+
+The new `students_studentfieldsettingsaudit` table stores encrypted configuration
+changes. Its runtime role must be a distinct non-owner without inherited DDL,
+UPDATE, DELETE or TRUNCATE rights. Grant only the SELECT and INSERT privileges
+needed by the application; verify effective privileges, inherited roles and default
+grants. The trigger does not protect against a table owner or TRUNCATE privilege.
+The working candidate also adds encrypted, per-school/version configuration
+snapshots in `students_studentfieldconfigurationsnapshot`; the first snapshot
+captures the rules actually present when an authorised write first needs them.
+Subsequent settings changes retain the new rules transactionally, and new
+students reference the applicable version. Legacy students with no version
+remain unknown. Protect this table with the same non-owner SELECT/INSERT-only
+runtime access and no inherited DDL or TRUNCATE. Missing keys and mismatched
+current snapshots must fail closed. The snapshot design, PostgreSQL guards,
+runtime ACLs and historical recovery remain under independent review; this note
+is not evidence that they have passed. No settings-history access policy or
+endpoint is introduced.
+
+Migration `0013` does not invent snapshots for earlier writes. The published
+`a16a996` foundation predates the settings-audit table, but a database used with
+an unpublished `0009`–`0012` candidate may contain a settings-audit event for
+the current version without a snapshot. In that case the first subsequent
+settings change or student creation returns `503` and leaves data unchanged.
+Inventory such synthetic databases before upgrading and resolve any incomplete
+history under a reviewed recovery procedure; do not fabricate historical rules.
+
+Testing's preliminary independent review of the uncommitted candidate reported
+124 frontend tests passing, typecheck/build and 47 focused SQLite checks passing
+with one PostgreSQL-only skip. A separate security reviewer reported 76 focused
+SQLite checks passing with one PostgreSQL-only skip and 57 frontend checks
+passing. Their raw-SQL checks rejected the reviewed cross-school answer and
+parent-reassignment attempts on SQLite. These results do not establish the
+PostgreSQL constraints, runtime privileges or complete feature acceptance.
+
 ### Current verification resolution — 15 December 2026
 
 GitHub `main` was verified at `ac1619b`; [CI run 49399596618](https://github.com/bamswag/School-Admin/actions/runs/49399596618) succeeded. Final synthetic prototype evidence at `2783473` includes PostgreSQL receipt-failure injection, Chrome revocation/expiry and Safari main lifecycle; see [final verification](#00210-final-verification--14-december-2026). Earlier statements below that checks or CI were unverified describe their historical checkpoints, not current final-gate status. Actual 60-minute elapsed browser expiry and Safari-specific revocation remain unverified as recorded there; live deployment remains gated.

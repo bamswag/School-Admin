@@ -14,6 +14,7 @@ const session = (memberships = [membership("BRS"), membership("SRA")]) => Respon
   authenticated: true, user: { id: "staff", email: "staff@example.invalid" }, memberships,
 });
 const fetchMock = vi.fn<typeof fetch>();
+let customFields: object[] = [];
 const email = () => screen.getByLabelText("Email address") as HTMLInputElement;
 const enterEmail = (value: string) => fireEvent.change(email(), { target: { value } });
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
@@ -69,7 +70,25 @@ beforeEach(() => {
   window.history.replaceState(null, "", detail + "/edit");
   document.cookie = "csrftoken=edit-token; Path=/";
   fetchMock.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
+  customFields = [];
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).includes("/field-configuration/")
+      ? Promise.resolve(Response.json({ version: 1, required_standard_fields: [], fields: customFields }))
+      : fetchMock(input, init));
+});
+
+it("saves custom values with the loaded student version", async () => {
+  customFields = [{ id: "field-1", name: "Level", type: "number", active: true, required: false, options: [] }];
+  const original = { ...student, custom_values: { "field-1": "1.5" } };
+  fetchMock.mockResolvedValueOnce(session()).mockResolvedValueOnce(Response.json(original))
+    .mockResolvedValueOnce(Response.json({ ...original, version: 2, custom_values: { "field-1": "-2.5" } }))
+    .mockResolvedValueOnce(Response.json({ ...original, version: 2, custom_values: { "field-1": "-2.5" } }));
+  render(<App />);
+  await screen.findByLabelText("Level");
+  fireEvent.change(screen.getByLabelText("Level"), { target: { value: "-2.5" } });
+  save();
+  await screen.findByText("Changes saved. Version 2.");
+  expect(JSON.parse(String(patchCalls()[0][1]?.body))).toEqual({ version: 1, custom_values: { "field-1": "-2.5" } });
 });
 afterEach(() => {
   cleanup();
@@ -88,6 +107,7 @@ it("opens the editor, sends only changed fields and the original version, then d
   render(<App />);
   fireEvent.click(await screen.findByRole("link", { name: "Edit student" }));
   await screen.findByRole("heading", { name: "Edit student" });
+  await screen.findByLabelText("Email address");
   expect(email().value).toBe("old@example.invalid");
   expect(screen.queryByLabelText("Student number")).toBeNull();
   enterEmail("");
@@ -112,6 +132,7 @@ it("confirms a successful edit opened through an uppercase UUID link", async () 
     .mockResolvedValueOnce(Response.json(updated)).mockResolvedValueOnce(Response.json(updated));
   render(<App />);
   await screen.findByRole("heading", { name: "Edit student" });
+  await screen.findByLabelText("Email address");
   enterEmail("updated@example.invalid");
   save();
   await screen.findByText("Changes saved. Version 2.");
@@ -125,6 +146,7 @@ it("keeps the stale draft, shows winning values on request, and requires explici
     .mockResolvedValueOnce(Response.json(winning));
   render(<App />);
   await screen.findByRole("heading", { name: "Edit student" });
+  await screen.findByLabelText("Email address");
   enterEmail("draft@example.invalid");
   save();
   await screen.findByText(/Someone else saved a newer version/);
@@ -145,6 +167,7 @@ it("keeps validation errors associated with the field and retains the draft on n
     .mockRejectedValueOnce(new TypeError("offline"));
   render(<App />);
   await screen.findByRole("heading", { name: "Edit student" });
+  await screen.findByLabelText("Email address");
   enterEmail("invalid");
   save();
   await screen.findByText("Enter a valid email address.");
@@ -173,6 +196,7 @@ it("warns before leaving and never restores an old school's late save", async ()
     .mockResolvedValueOnce(session()).mockResolvedValueOnce(Response.json({ count: 0, results: [] }));
   render(<App />);
   await screen.findByRole("heading", { name: "Edit student" });
+  await screen.findByLabelText("Email address");
   enterEmail("draft@example.invalid");
   fireEvent.click(screen.getByRole("link", { name: "Cancel" }));
   expect(email().value).toBe("draft@example.invalid");
@@ -191,6 +215,7 @@ it("drops the draft if a PATCH discovers session expiry", async () => {
     .mockResolvedValueOnce(Response.json({ authenticated: false, user: null, memberships: [] }));
   render(<App />);
   await screen.findByRole("heading", { name: "Edit student" });
+  await screen.findByLabelText("Email address");
   enterEmail("draft@example.invalid");
   save();
   await screen.findByText("Your session expired. Sign in again.");
@@ -202,6 +227,7 @@ it("keeps a record archived during the edit read-only after a conflict", async (
     .mockResolvedValueOnce(Response.json({ detail: "Archived student records are read-only." }, { status: 409 }));
   render(<App />);
   await screen.findByRole("heading", { name: "Edit student" });
+  await screen.findByLabelText("Email address");
   enterEmail("draft@example.invalid");
   save();
   await screen.findByText("This record was archived and is now read-only.");
@@ -217,6 +243,7 @@ it("clears the draft when the selected school revokes membership", async () => {
     .mockResolvedValueOnce(Response.json({ count: 0, results: [] }));
   render(<App />);
   await screen.findByRole("heading", { name: "Edit student" });
+  await screen.findByLabelText("Email address");
   enterEmail("draft@example.invalid");
   save();
   await screen.findByText("Your institution access changed.");

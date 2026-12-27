@@ -120,6 +120,52 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
 .dashboard-card:first-child p { color: #59c8ff; }
 .dashboard-note { font-size: 0.85rem; }
 .records-workspace { max-width: 76rem; margin-inline: auto; min-width: 0; }
+.field-settings-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 1rem; }
+.field-settings-heading p, .field-settings-panel > p, .field-panel-heading p { color: #b4cce5; margin: 0.45rem 0 0; }
+.records-workspace .field-settings-add { background: #72daff; border-color: #72daff; color: #061a2d; font-weight: 650; }
+.field-settings-panel, .field-settings-editor { margin-top: 1.25rem; padding: 1.3rem; border: 1px solid #2b4764; border-radius: 0.75rem; background: #101f35; }
+.field-settings-panel h2, .field-settings-editor h2 { margin: 0; font-size: 1.2rem; }
+.field-settings-panel .field-settings-note { margin: 1rem 0 0; color: #d9e9f7; font-size: 0.9rem; }
+.field-settings-table { width: 100%; border-collapse: collapse; margin-top: 1rem; text-align: left; }
+.field-settings-table th, .field-settings-table td { padding: 0.7rem 0.8rem; border-bottom: 1px solid #29445f; vertical-align: middle; }
+.field-settings-table thead th { background: #153d55; color: #b8e8ff; font-size: 0.85rem; }
+.field-settings-table tbody th { font-weight: 600; }
+.field-required-control { display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer; }
+.field-required-control input { width: 1rem; height: 1rem; min-height: 1rem; flex: none; margin: 0; padding: 0; }
+.field-locked { margin-left: -0.65rem; padding: 0.2rem 0.65rem; border-radius: 1rem; background: #263a54; color: #f2f8ff; cursor: default; white-space: nowrap; }
+.field-state { display: inline-block; border-radius: 1rem; padding: 0.2rem 0.65rem; background: #263a54; color: #d9e9f7; font-size: 0.85rem; }
+.field-state-active { background: #164445; color: #b5fff4; }
+.field-settings-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; }
+.field-settings-actions p { margin: 0; color: #b4cce5; font-size: 0.9rem; }
+.field-settings-empty { padding: 1rem; border: 1px dashed #315d83; border-radius: 0.5rem; }
+.student-create.field-settings-editor { max-width: none; }
+.field-settings-dialog { width: min(46rem, calc(100% - 2rem)); max-width: none; max-height: calc(100% - 2rem); padding: 0; border: 0; border-radius: 0.75rem; background: transparent; color: #f2f8ff; }
+.field-settings-dialog::backdrop { background: rgba(2, 12, 27, 0.72); }
+.field-settings-dialog .field-settings-editor { margin: 0; }
+.field-delete-dialog { width: min(32rem, calc(100% - 2rem)); }
+.field-delete-description { color: #d9e9f7; line-height: 1.5; }
+.field-delete-description p { margin: 0.85rem 0 0; }
+.field-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem; }
+.records-workspace .field-delete-confirm { background: #a93f40; border-color: #db8582; color: #fff; font-weight: 650; }
+.field-editor-intro { margin: 0.45rem 0 0; color: #b4cce5; }
+.student-create.field-settings-editor fieldset { border: 0; padding: 0; margin: 1.25rem 0 0; }
+.field-editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
+.field-editor-input { display: grid; align-content: start; gap: 0.4rem; min-width: 0; }
+.field-editor-input input, .field-editor-input select, .field-editor-input textarea { width: 100%; max-width: none; margin: 0; }
+.field-editor-input p { margin: 0; color: #b4cce5; font-size: 0.875rem; }
+.field-editor-options { margin-top: 1.25rem; padding: 1rem; border: 1px solid #31516d; border-radius: 0.6rem; background: #0c1c30; }
+.field-editor-options h3 { margin: 0; font-size: 1rem; }
+.field-editor-options p { margin: 0.35rem 0 0; color: #b4cce5; font-size: 0.875rem; }
+.field-option-list { display: grid; gap: 0.75rem; max-height: 15rem; overflow-y: auto; margin: 1rem 0; }
+.field-option-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.65rem; }
+.field-option-row label { color: #d9e9f7; font-size: 0.875rem; }
+.field-option-row input { min-width: 0; width: 100%; margin: 0; }
+.field-option-row button { white-space: nowrap; }
+.field-editor-options .field-options-empty { margin: 0.8rem 0; }
+.field-editor-choices { display: flex; flex-wrap: wrap; gap: 0.85rem 2rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #29445f; }
+.field-editor-actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 1.25rem; }
+.records-workspace .field-editor-actions button[type="submit"] { background: #72daff; border-color: #72daff; color: #061a2d; font-weight: 650; }
+@media (max-width: 700px) { .field-editor-grid { grid-template-columns: minmax(0, 1fr); } .field-option-row { grid-template-columns: minmax(0, 1fr) auto; } .field-option-row label { grid-column: 1 / -1; } }
 .records-workspace h1 { font-size: clamp(2rem, 3vw, 2.65rem); margin: 0; }
 .records-heading { align-items: start; gap: 0.75rem 1.5rem; }
 .records-heading-copy { min-width: 0; }
@@ -139,7 +185,9 @@ nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-wei
 .records-workspace button { background: #153d55; border-color: #4b6e90; color: #f2f8ff; }
 .records-workspace button[aria-pressed="true"] { background: #72daff; color: #061a2d; }
 .records-workspace .student-results { margin-top: 1rem; padding: 1.15rem; border: 1px solid #2b4764; border-radius: 0.75rem; background: #101f35; min-width: 0; }
-.records-workspace .student-results > [role="status"] { color: #c6d9e9; font-size: 0.9rem; }
+.student-results-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; }
+.records-workspace .student-results-header [role="status"] { color: #c6d9e9; font-size: 0.9rem; }
+.records-workspace .edit-fields-link { display: inline-flex; align-items: center; justify-content: center; margin-left: auto; min-height: 2.75rem; padding: 0.5rem 1rem; border: 1px solid #4b6e90; border-radius: 0.45rem; color: #f2f8ff; background: #153d55; font-weight: 600; text-decoration: none; }
 .records-workspace .student-results table { background: #101f35; }
 .records-workspace .student-results thead th { background: #153d55; color: #9ae4ff; }
 .records-workspace .student-results th, .records-workspace .student-results td { border-color: #29445f; padding-block: 0.8rem; }
